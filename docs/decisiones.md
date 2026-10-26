@@ -68,7 +68,7 @@ Siguen vigentes y ahora sirven a otras cosas: **D15** (consistencia del panel de
 
 ## 26 de octubre de 2026 — F1 (trasplante)
 
-Decidió: Claude, al implementar la F1; **pendientes de confirmación por Rafael**. Son dos huecos técnicos que el plan no respondía. Ninguna toca el producto.
+Propuestas por Claude al implementar la F1 y **confirmadas por Rafael el 26 de octubre de 2026**. Son dos huecos técnicos que el plan no respondía. Ninguna toca el producto.
 
 | # | Decisión | Motivo |
 |---|---|---|
