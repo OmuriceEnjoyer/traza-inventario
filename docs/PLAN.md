@@ -1,0 +1,678 @@
+# Traza — Plan de desarrollo
+
+> Documento de trabajo. Fuentes: `CLAUDE.md`, `docs/producto.md`, `docs/prototipo.pdf`, `docs/feedback-E7.pdf` y el código de `Material de Referencia/easymype-back` y `easymype-front` (solo lectura).
+> Las 12 decisiones de producto que estaban abiertas las cerró Rafael el 26 de octubre de 2026; están registradas una por una en `docs/decisiones.md` (D1–D12) y este plan ya las refleja. `docs/producto.md` fue corregido en consecuencia (estado de stock y métricas de Semana).
+> Fecha de redacción: 26 de octubre de 2026. Horizonte: ~6 semanas (feria ≈ 7 de diciembre de 2026).
+
+---
+
+## 0. Resumen en una página
+
+Traza = EasyMype **recortado a la mitad** y reorientado de "inventario de productos con ventas" a "insumos con lotes y fechas de vencimiento".
+
+Lo que se hereda casi intacto: el esqueleto de Spring Boot (seguridad JWT, multi-tenant por `Empresa`, capas controller/service/repository/dto/mapper, `GlobalExceptionHandler`), y del frontend el `apiClient`, el `AuthContext`, `PrivateRoute`, el layout y los componentes UI base.
+
+Lo que desaparece por completo: ventas, gastos operativos, proyectos, tablas/columnas/celdas/plantillas dinámicas y reglas de relación. Es aproximadamente el 60 % del código de EasyMype.
+
+Lo que es nuevo y no existe en EasyMype: **`Lote`** (la pieza central: cantidad + fecha de vencimiento), **`Movimiento`** (compra / uso / merma), **`CambioRegistro`** (historial de modificaciones, pedido en E7), el consumo **FEFO**, las alertas de **vencimiento** (EasyMype solo tiene alertas de stock) y las métricas de **Semana**.
+
+El cambio conceptual más importante: en EasyMype `Producto.stockActual` es una columna que se escribe a mano. En Traza **el stock es derivado**: `stock = Σ cantidadRestante de los lotes vigentes`. Nadie escribe el stock; se escribe el movimiento y el stock sale solo. Esto obliga a repensar `ProductService` entero, no solo a renombrarlo.
+
+---
+
+## 1. Inventario de EasyMype
+
+Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** = se copia pero cambia su lógica o su modelo. **ELIMINAR** = no se copia (y no se deja comentado, según `CLAUDE.md`).
+
+### 1.1 Backend — entidades
+
+| Entidad | Decisión | Por qué |
+|---|---|---|
+| `Empresa` | **CONSERVAR** | Es el restaurante. Multi-tenant ya resuelto. Solo se quita la relación `ventas` y `proyectos`, y se agregan `insumos`. |
+| `Usuario` | **ADAPTAR** | La estructura (implements `UserDetails`, `empresa_id`, `role`) sirve tal cual. Se quita la relación `List<Venta> ventas`. |
+| `Role` | **ADAPTAR** | `ADMIN`/`USER` → `DUENO`/`ENCARGADO` (`producto.md` §Cuentas y roles). Mantener dos valores, nada más. |
+| `Producto` | **ADAPTAR → `Insumo`** | Es el ancestro más cercano, pero cambia mucho: fuera `sku`, `upc`, `precioVenta`, `descripcion`, `categorias`, `stockActual` (pasa a derivado) y `estadoStock` (pasa a derivado). Entra `unidad`, `minimo`, `costoUnitarioReferencia`, `codigo` (el ID visible `#0042` de E7). |
+| `Categoria` | **ELIMINAR** | No aparece en el prototipo ni en `producto.md`. Clasificar insumos es exactamente la función extra que la regla 5 ("más simple") manda no construir. |
+| `EstadoStock` | **ADAPTAR** | `DISPONIBLE/BAJO/AGOTADO` → `BIEN/QUEDA_POCO/STOCK_BAJO` (§2.5). Deja de ser columna: se calcula. |
+| `AlertaInventario` | **ADAPTAR → `Alerta`** | El patrón (tipo, mensaje, leída, `fechaLeida`, empresa, auto-resolución) es justo lo que se necesita. Pero cuelga de `Producto`; en Traza debe poder colgar de un **lote** (vencimiento) o de un **insumo** (stock bajo). Se agrega `estado` para poder cerrar la alerta con el resultado (usada / malograda / repuesta), que es lo que alimenta las métricas de Semana. |
+| `TipoAlerta` | **ADAPTAR** | `STOCK_BAJO`, `STOCK_AGOTADO` → `VENCE_PRONTO`, `VENCIDO`, `STOCK_BAJO`. |
+| `ConfiguracionAlertaEmpresa` | **ADAPTAR** | Hoy es "un registro por destinatario de correo". Traza necesita una sola fila por empresa con `horaResumenDiario` y `avisoEnApp`, que es lo que muestra el panel "Cómo te avisamos" del prototipo. Correo opcional. |
+| `Venta`, `DetalleVenta` | **ELIMINAR** | Fuera de alcance explícito. |
+| `GastoOperativo`, `CategoriaGasto` | **ELIMINAR** | Fuera de alcance explícito. |
+| `Proyecto` | **ELIMINAR** | Fuera de alcance. |
+| `TablaInventario`, `Fila`, `Columna`, `Celda`, `TipoColumna` | **ELIMINAR** | Tablas dinámicas tipo hoja de cálculo. Contradicen "cero aprendizaje". |
+| `PlantillaTabla`, `PlantillaColumna` | **ELIMINAR** | Dependen de las tablas dinámicas. |
+| `ReglaRelacion`, `AccionRegla`, `EfectoRegla`, `TipoDisparo`, `ModoCalculo` | **ELIMINAR** | Motor de reglas configurable. Es lo contrario de "una pantalla que se entiende sola". |
+| `TipoPeriodo` | **ELIMINAR** | Sirve al dashboard de ventas. Traza usa una sola ventana fija (7 días). |
+| — | **NUEVO: `Lote`** | No tiene equivalente. Pieza central de Traza. |
+| — | **NUEVO: `Movimiento`** | No tiene equivalente (lo más parecido es `DetalleVenta`, que no sirve). |
+| — | **NUEVO: `CambioRegistro`** | Historial de modificaciones, pedido en E7 #3. |
+
+### 1.2 Backend — repositorios
+
+| Repositorio | Decisión | Por qué |
+|---|---|---|
+| `EmpresaRepository`, `UsuarioRepository` | **CONSERVAR** | Sirven tal cual. |
+| `ProductoRepository` | **ADAPTAR → `InsumoRepository`** | Se conserva el patrón `findByIdAndEmpresaId` / `findByEmpresaId` (la defensa multi-tenant). Se borran todas las consultas `@Query` de dashboard (valorización, inmovilizados, costo de ventas): dependen de `DetalleVenta`. |
+| `AlertaInventarioRepository` | **ADAPTAR** | Se conservan `findByProductoIdAndLeidaFalse` y `existsByProductoIdAndTipoAndLeidaFalse` (anti-duplicado y auto-resolución, muy útiles); se reescriben contra `Lote`/`Insumo`. |
+| `ConfiguracionAlertaEmpresaRepository` | **ADAPTAR** | Pasa a `findByEmpresaId` devolviendo una sola fila. |
+| `CategoriaRepository`, `VentaRepository`, `GastoOperativoRepository`, `ProyectoRepository`, `TablaInventarioRepository`, `FilaRepository`, `ColumnaRepository`, `CeldaRepository`, `PlantillaTablaRepository`, `ReglaRelacionRepository` | **ELIMINAR** | Sus entidades se eliminan. |
+| — | **NUEVO**: `LoteRepository`, `MovimientoRepository`, `CambioRegistroRepository` | |
+
+### 1.3 Backend — servicios
+
+| Servicio | Decisión | Por qué |
+|---|---|---|
+| `AuthService` | **CONSERVAR (ajuste menor)** | `register` crea `Empresa` + usuario dueño en una transacción: es exactamente el alta de restaurante que pide `producto.md`. Solo cambia `Role.ADMIN` → `Role.DUENO` y los nombres de campo. |
+| `ProductService` | **ADAPTAR → `InsumoService`** | Se conserva la forma (CRUD + `getProductoOrThrow(id, empresaId)`), pero `create`/`update` ya no tocan el stock y `recalcularEstadoStock` se sustituye por el cálculo derivado de §2.5. Se borra `resolverCategorias`. |
+| `AlertService` | **ADAPTAR** | `findAll` / `markAsRead` / `delete` por empresa se conservan. Se agrega la generación de alertas de vencimiento y el cierre con resultado (`YA_LA_USE` / `SE_MALOGRO` / `REPUESTO`). |
+| `ConfiguracionAlertaService` | **ADAPTAR** | Se simplifica a leer/guardar una fila por empresa. |
+| `DashboardService` | **ELIMINAR y reescribir → `SemanaService`** | 230 líneas de margen bruto, rentabilidad, rotación, productos inmovilizados y evolución diaria de ventas. Ninguna de sus métricas existe en Traza. Se reescribe desde cero con las 3 métricas de §2.9; se puede mirar su estructura de DTO de salida como referencia de forma, nada más. |
+| `EmailService` | **ADAPTAR — fuera de F3 (D9)** | Se conserva la clase y el envío por Resend, pero queda fuera del alcance de F3: se decide en F5 según el tiempo, y solo para el resumen diario. ⚠️ El `application.properties` de EasyMype trae una **clave de Resend hardcodeada**; nunca copiarla (ver §6 Riesgos). |
+| `ProductoStockTableService` | **ELIMINAR** | Sincroniza productos contra las tablas dinámicas. |
+| `SaleService`, `GastoOperativoService`, `ProyectoService`, `TableService`, `ReglaRelacionService`, `CategoryService` | **ELIMINAR** | Sus entidades se eliminan. |
+| — | **NUEVO**: `MovimientoService` (compra/uso/merma + FEFO), `HistorialService` (`CambioRegistro`), `ListaComprasService`, `InicioService` | |
+
+### 1.4 Backend — controladores
+
+| Controlador | Decisión | Por qué |
+|---|---|---|
+| `AuthController` | **CONSERVAR** | `/register` y `/login` sirven tal cual. |
+| `ProductController` | **ADAPTAR → `InsumoController`** | Se conserva el patrón `@PreAuthorize` + `@AuthenticationPrincipal Usuario` (clave para el multi-tenant). Se borran `/low-stock` y `/out-of-stock` (los sustituye `/stock` con el estado ya calculado). |
+| `AlertController` | **ADAPTAR** | Se agregan las acciones de resolución en un toque. |
+| `ConfiguracionAlertaController` | **ADAPTAR** | GET/PUT de una fila. |
+| `DashboardController` | **ELIMINAR → `SemanaController`** | Reescritura completa. |
+| `SaleController`, `GastoOperativoController`, `ProyectoController`, `TableController`, `CellController`, `PlantillaController`, `ReglaRelacionController`, `CategoryController` | **ELIMINAR** | — |
+| — | **NUEVO**: `LoteController`, `MovimientoController`, `ListaComprasController`, `HistorialController`, `UsuarioController` (el dueño crea encargados), `InicioController` | |
+
+### 1.5 Backend — infraestructura (config, seguridad, errores, eventos)
+
+| Pieza | Decisión | Por qué |
+|---|---|---|
+| `SecurityConfig` | **CONSERVAR (ajuste menor)** | JWT stateless + CORS por variable de entorno + `@EnableMethodSecurity` es justo lo que se necesita. Único cambio obligatorio: los `permitAll` siguen siendo solo `/auth/register` y `/auth/login`, y hay que **quitar `server.error.include-stacktrace=always`** del `application.properties`. |
+| `JwtService` | **CONSERVAR** | Ya mete `empresaId` y `role` en los claims, que es de lo que vive el frontend. |
+| `JwtAuthenticationFilter`, `CustomUserDetailsService` | **CONSERVAR** | Sin cambios de fondo. |
+| `GlobalExceptionHandler` + las 8 excepciones (`ResourceNotFound`, `Conflict`, `BadRequest`, `Forbidden`, `Unauthorized`, `DuplicateResource`, `InvalidOperation`, `InsufficientStock`) | **CONSERVAR** | Cobertura completa y mensajes en español. `InsufficientStockException` encaja perfecto con "usar más de lo que hay". |
+| `ErrorResponseDTO` | **CONSERVAR** | — |
+| `ModelMapperConfig` | **CONSERVAR** | — |
+| `AsyncConfig` | **CONSERVAR** | Solo cambia el `threadNamePrefix`. |
+| `DataInitializer` | **ADAPTAR** | Se reescribe su contenido para los datos de demo de §Datos de demo, y se activa **solo con el perfil `demo`**, nunca en producción. |
+| `StockAlertListener` | **ADAPTAR** | Su lógica es muy reutilizable: anti-duplicado (`existsBy...LeidaFalse`), auto-resolución al volver a normal, destinatarios configurables. Se reescribe contra `Insumo`/`Lote` y se le agrega el disparo de alertas de vencimiento. |
+| `StockChangedEvent` | **ADAPTAR** | Pasa a llevar el insumo y el lote afectados. |
+| `UserRegisteredEvent` + `UserRegisteredListener` | **CONSERVAR (opcional)** | Correo de bienvenida. Trivial, se queda si el correo se mantiene. |
+| `SaleCreatedEvent`, `ProductoReglaListener` | **ELIMINAR** | — |
+| `PeriodoUtils` | **ELIMINAR** | Sirve a los periodos del dashboard de ventas. Traza necesita utilidades distintas (zona `America/Lima`, "vence mañana", "en 4 días") que se escriben nuevas en `FechasUtil`. |
+| `pom.xml` | **CONSERVAR** | Java 21, Spring Boot 3.5.2, JPA, Security, Validation, Web, Actuator, Mail, PostgreSQL, H2 (test), Lombok, ModelMapper, jjwt 0.12.6, Testcontainers. Exactamente el stack de `CLAUDE.md`. Solo cambian `artifactId` y `name`. |
+| `docker-compose.yml` | **CONSERVAR** | PostgreSQL 16-alpine con healthcheck. Se puede quitar el servicio `app` y dejar solo `db` para desarrollo local. |
+| `.github/workflows/ci.yml` | **ADAPTAR** | Útil para que `mvnw test` corra en cada push. `deploy-backend.yml` apunta a AWS: **ELIMINAR** (el despliegue es Railway). |
+| Tests de EasyMype | **ELIMINAR, conservando el patrón** | Ninguno sirve por contenido. Pero `AbstractPostgresContainerTest`, el estilo de `ProductServiceTest` (Mockito) y de `ProductControllerTest` (`@WebMvcTest` + `spring-security-test`) son la plantilla con la que se escriben los de Traza. |
+
+### 1.6 Frontend — páginas
+
+| Página | Decisión | Por qué |
+|---|---|---|
+| `Login.tsx` | **CONSERVAR** | Formulario + `useAuth().login`. Solo se recambia la marca y los colores. |
+| `Register.tsx` | **CONSERVAR (ajuste menor)** | Alta de restaurante + dueño. Simplificar copy a español peruano. |
+| `NotFound.tsx` | **CONSERVAR** | — |
+| `Dashboard.tsx` | **ADAPTAR → `Inicio.tsx`** | Se conserva la idea de "fila de StatCards arriba", nada más: los gráficos de Recharts, los KPIs financieros y las tablas de top ventas se van. Inicio son 3 contadores + la lista "Vence primero". |
+| `Products.tsx` | **ADAPTAR → `Stock.tsx`** | Se conserva el armazón (tabla + buscador + estado de carga + modal). Cambian columnas (Insumo · Hay · Mínimo · Nivel · Estado), se quitan paginación y pestañas, y los dos botones pasan a ser "+ Compré" / "− Usé". |
+| `Alerts.tsx` | **ADAPTAR** | De lista de alertas de stock a tarjetas con acción en un toque ("Ya la usé" / "Se malogró" / "Agregar a compras") + panel "Cómo te avisamos". |
+| `Sales.tsx`, `Gastos.tsx`, `Proyectos.tsx`, `ProyectoDetail.tsx`, `Tables.tsx`, `TableDetail.tsx`, `ReglasRelacion.tsx`, `Categories.tsx` | **ELIMINAR** | — |
+| — | **NUEVO**: `Semana.tsx`, `RegistrarCompra.tsx` (la pantalla de 3 toques), `ListaCompras.tsx`, `InsumoDetalle.tsx` (editar + historial), `Historial.tsx` (vista general del dueño), `Usuarios.tsx` | |
+
+### 1.7 Frontend — hooks
+
+| Hook | Decisión | Por qué |
+|---|---|---|
+| `useProducts.ts` | **ADAPTAR → `useStock.ts`** | El patrón (estado + `fetch` + `useMemo` para filtrar/ordenar + `toast` en guardar/borrar + `window.confirm`) es bueno y se replica. Se quitan paginación y pestañas `low`/`out`; se filtra por buscador contra nombre **y código** (`#0042`, E7 #2). |
+| `useAlerts.ts` | **ADAPTAR** | Se agregan las acciones de resolución. |
+| `useDashboard.ts` | **ELIMINAR → `useSemana.ts`** | Reescritura. |
+| `useCategories.ts`, `useSales.ts`, `useGastos.ts`, `useProyectos.ts`, `useTables.ts`, `useTableDetail.ts`, `useReglasRelacion.ts` | **ELIMINAR** | — |
+| — | **NUEVO**: `useInicio`, `useLotes`, `useRegistrarCompra`, `useListaCompras`, `useHistorial` | |
+
+### 1.8 Frontend — componentes
+
+| Componente | Decisión | Por qué |
+|---|---|---|
+| `api/apiClient.ts` | **CONSERVAR (ajuste menor)** | Interceptores de token y de 401 → `/login`. Único cambio: quitar los `console.log` de cada respuesta. |
+| `contexts/AuthContext.tsx` | **CONSERVAR** | `parseJwt`, persistencia en `localStorage`, `login`/`register`/`logout`. Sirve tal cual. |
+| `components/layout/PrivateRoute.tsx` | **CONSERVAR** | — |
+| `components/layout/Layout.tsx` | **ADAPTAR** | Hoy es `flex` fijo con sidebar. Traza necesita **sidebar en escritorio y barra inferior en celular** (`producto.md` §Navegación, regla 4). Es el cambio de layout más importante. |
+| `components/layout/Sidebar.tsx` | **ADAPTAR** | De 8 ítems a 4 (Inicio · Stock · Alertas · Semana). Marca y paleta nuevas (§2.10). |
+| `components/ui/StatCard.tsx` | **ADAPTAR** | Es exactamente la tarjeta de los 3 contadores de Inicio y de Semana. Se le agrega variante de color semántico (rojo/ámbar/verde). |
+| `components/ui/Badge.tsx` (`StockBadge`) | **ADAPTAR** | La forma sirve; cambian los 3 estados y los textos ("Bien", "Queda poco", "Stock bajo"). Mantener **color + palabra** siempre (regla 2). |
+| `components/ui/EmptyState.tsx`, `LoadingSpinner.tsx`, `PageHeader.tsx`, `Skeleton.tsx` | **CONSERVAR** | Genéricos y útiles. `PageHeader` con `description` encaja con la ayuda en una línea por sección (E7 #4). |
+| `components/ui/Pagination.tsx` | **ELIMINAR** | Un restaurante pequeño maneja decenas de insumos, no cientos. Paginar es complejidad gratuita. |
+| `components/products/ProductModal.tsx` | **ADAPTAR → `InsumoModal.tsx`** | Patrón react-hook-form + zod reutilizable. Campos nuevos. |
+| `components/products/ImportCsvModal.tsx` + `utils/importCsv.ts`, `exportCsv.ts`, `parseGenericCsv.ts` | **ELIMINAR (D8)** | Fuera de alcance: no está en `producto.md` ni en el prototipo. Es el **primer candidato a rescatar si sobra tiempo en F5**, porque varios entrevistados ya llevan su inventario en Excel y el importador está hecho. Al eliminarlo en F1, dejar anotado el commit desde el que se puede recuperar. |
+| `components/alerts/AlertasConfigPanel.tsx` | **ADAPTAR** | Es el panel "Cómo te avisamos". |
+| `components/sales/*`, `gastos/*`, `tables/*`, `reglas/*`, `Proyectos/*` | **ELIMINAR** | — |
+| `api/products.ts`, `api/alerts.ts`, `api/alertasConfig.ts` | **ADAPTAR** | Mismo patrón, rutas nuevas. |
+| `api/sales.ts`, `dashboard.ts`, `categories.ts`, `gastos.ts`, `plantillas.ts`, `proyecto.ts`, `reglasRelacion.ts`, `tables.ts` | **ELIMINAR** | — |
+| `types/index.ts` | **ADAPTAR** | Se conservan `AuthUser` y la forma de `Alert`; el resto se reescribe. |
+| `package.json` | **CONSERVAR** | React 19, TS, Vite, Tailwind v4, Router 7, zustand, react-hook-form + zod, axios, lucide-react, react-hot-toast, recharts. Coincide con `CLAUDE.md`. **Recharts queda a prueba**: si Semana se resuelve con 3 tarjetas sin gráfico, se desinstala. |
+| `vercel.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json` | **CONSERVAR** | — |
+
+---
+
+## 2. Modelo de datos de Traza
+
+Paquete: `com.traza.backend`. Todo en `America/Lima`. Toda entidad de negocio cuelga de `Empresa`.
+
+### 2.1 Enums
+
+```
+Role              : DUENO | ENCARGADO
+Unidad            : KG | GRAMO | LITRO | MILILITRO | UNIDAD | BALDE | BIDON | SACO |
+                    CAJA | PAQUETE | DOCENA | LATA | BOTELLA | BOLSA | JABA | ATADO
+EstadoStock       : BIEN | QUEDA_POCO | STOCK_BAJO
+EstadoLote        : VIGENTE | AGOTADO | VENCIDO | MERMADO
+TipoMovimiento    : COMPRA | USO | MERMA | AJUSTE
+TipoAlerta        : VENCE_PRONTO | VENCIDO | STOCK_BAJO
+EstadoAlerta      : ACTIVA | RESUELTA_USADA | RESUELTA_MERMA | RESUELTA_REPUESTA | DESCARTADA | EXPIRADA
+TipoEntidad       : INSUMO | LOTE            (para el historial)
+TipoCambio        : CREACION | EDICION | ELIMINACION
+```
+
+`Unidad` como enum y no texto libre (**D6**): el prototipo muestra "baldes", "kg", "bidones"; un enum garantiza que "Kg" y "kilo" no se traten como unidades distintas, y permite pluralizar bien en la UI. Las 16 unidades son la lista cerrada; cada una lleva singular y plural ("1 jaba" / "3 jabas", "1 atado" / "2 atados") en una tabla de la UI.
+
+### 2.2 `Empresa`
+
+Heredada. Campos: `id`, `nombre`, `ruc` (opcional, único), `email` (único), `createdAt`. Relaciones: `usuarios`, `insumos`, `configuracionAlerta` (1:1).
+
+### 2.3 `Usuario`
+
+Heredado. `id`, `username`, `email`, `passwordHash`, `firstName`, `lastName`, `role: Role`, `enabled`, `empresa` (FK, obligatoria), `createdAt`. Implementa `UserDetails`; authority = `ROLE_` + role.
+
+### 2.4 `Insumo`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | Long | PK interna |
+| `codigo` | String | **ID visible** `#0042` (E7 #2). Único por empresa. Se genera solo: correlativo por empresa, 4 dígitos. |
+| `nombre` | String | "Salsa de ají". No único: dos insumos pueden llamarse parecido (`CLAUDE.md`). |
+| `unidad` | Unidad | — |
+| `minimo` | BigDecimal(12,3) | Lo define el dueño. ≥ 0. |
+| `costoUnitarioReferencia` | BigDecimal(10,2) | Para dinero en riesgo/ahorrado. Opcional. |
+| `activo` | boolean | Baja lógica: borrar en duro rompería el historial y las métricas. |
+| `empresa` | FK | obligatoria |
+| `createdAt` / `updatedAt` | — | — |
+
+Derivados (no columnas; se calculan al servir): `stockActual`, `estadoStock`, `proximoVencimiento`.
+
+Cantidades en `BigDecimal(12,3)` y no `Integer` como en EasyMype: "2.5 kg de pollo" es normal en una cocina; `Integer` lo haría imposible.
+
+### 2.5 Stock y estado — las reglas de cálculo
+
+**Stock de un insumo**
+
+```
+stockActual(insumo) = Σ lote.cantidadRestante
+                      para los lotes del insumo con estado = VIGENTE
+```
+
+Un lote `VIGENTE` es uno con `cantidadRestante > 0` que no fue marcado `MERMADO` ni pasó a `VENCIDO`.
+
+**El stock no incluye lo vencido (D2).** Un lote vencido deja de sumar al stock el día después de su `fechaVencimiento` (lo marca el proceso diario). Razón: si siguiera sumando, el restaurante creería tener pollo que en realidad hay que botar, y eso es exactamente el error que Traza promete evitar. El lote vencido no desaparece: queda visible en Alertas y cuenta como pérdida en Semana hasta que lo resuelvan.
+
+**Estado de stock (los 3 colores de la tabla Stock)**
+
+El prototipo y la versión original de `producto.md` no coincidían, y hubo que elegir (**D1**; `producto.md` ya quedó corregido). En el prototipo: Pollo 8 kg / mínimo 20 kg → **Stock bajo**; Aceite 2 bidones / mínimo 3 → **Queda poco**; Mayonesa 3 baldes / mínimo 2 → **Bien**. Con la regla literal de `producto.md` ("Stock bajo = por debajo del mínimo; Queda poco ≤ 150 % del mínimo") el Aceite saldría *Stock bajo* y la Mayonesa *Queda poco*, contradiciendo la pantalla.
+
+**Regla adoptada (encaja con las 5 filas del prototipo):**
+
+```
+ratio = stockActual / minimo          (minimo = 0  →  BIEN)
+
+ratio <  0.50          →  STOCK_BAJO   (rojo,  "Stock bajo")
+0.50 ≤ ratio <  1.00   →  QUEDA_POCO   (ámbar, "Queda poco")
+ratio ≥  1.00          →  BIEN         (verde, "Bien")
+```
+
+Los dos umbrales (`0.50` y `1.00`) van en `ConfiguracionAlertaEmpresa` como `umbralStockBajo` / `umbralQuedaPoco`, no hardcodeados.
+
+**La distinción que resuelve la contradicción:** el *color* de la tabla usa la regla de arriba (3 niveles), pero **"estar bajo el mínimo" (`stockActual < minimo`) es un concepto aparte** y es el que manda en:
+- la **alerta** `STOCK_BAJO`,
+- la **lista de compras**,
+- el contador **"Stock bajo"** de Inicio.
+
+Eso cuadra con el prototipo: en Inicio el contador "Stock bajo" dice **2**, y la lista de compras tiene exactamente **2** insumos (Pollo y Aceite) — los dos que están bajo el mínimo, aunque uno se pinte ámbar y el otro rojo.
+
+**Barra "Nivel"** de la tabla Stock: `min(stockActual / minimo, 1) × 100 %`, pintada del color del estado.
+
+### 2.6 `Lote`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | Long | PK |
+| `codigo` | String | ID visible `#L0137`, único por empresa (E7 #2) |
+| `insumo` | FK | obligatoria |
+| `empresa` | FK | denormalizada, para filtrar y validar coherencia (como hace `AlertaInventario`) |
+| `cantidadInicial` | BigDecimal(12,3) | > 0 |
+| `cantidadRestante` | BigDecimal(12,3) | ≥ 0; arranca igual a `cantidadInicial` |
+| `fechaVencimiento` | LocalDate | **nullable** (no perecibles) |
+| `fechaRegistro` | LocalDate | por defecto hoy; editable (E7 #1) |
+| `costoTotal` | BigDecimal(10,2) | opcional; lo que costó la compra |
+| `estado` | EstadoLote | VIGENTE / AGOTADO / VENCIDO / MERMADO |
+| `createdAt` / `updatedAt` | — | — |
+
+Derivado: `diasParaVencer = DAYS(hoy, fechaVencimiento)`; `null` si no vence.
+
+`costoUnitario(lote) = costoTotal / cantidadInicial`, y si `costoTotal` es nulo se cae a `insumo.costoUnitarioReferencia`. Es la base del dinero de Semana.
+
+**Etiquetas de tiempo y color** (prototipo, pantalla Inicio):
+
+| `diasParaVencer` | Etiqueta | Color |
+|---|---|---|
+| < 0 | "Venció hace N días" | rojo |
+| 0 | "Vence hoy" | rojo |
+| 1 | "Vence mañana" | rojo |
+| 2–7 | "En N días" | ámbar |
+| > 7 | "En N días" | verde |
+| `null` | "No vence" | neutro |
+
+### 2.7 `Movimiento`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | Long | PK |
+| `empresa` | FK | obligatoria |
+| `insumo` | FK | obligatoria |
+| `lote` | FK | nullable: un USO puede repartirse entre varios lotes → se graba **un movimiento por lote afectado** |
+| `tipo` | TipoMovimiento | COMPRA (+) / USO (−) / MERMA (−) / AJUSTE (±) |
+| `cantidad` | BigDecimal(12,3) | siempre positiva; el signo lo da el tipo |
+| `valorizado` | BigDecimal(10,2) | `cantidad × costoUnitario(lote)` congelado en el momento |
+| `usuario` | FK | quién lo hizo |
+| `alertaOrigen` | FK → Alerta, nullable | si el movimiento nació de tocar un botón de una alerta. Sirve para trazabilidad y para cerrar la alerta correcta. **No condiciona las métricas de Semana** (D3): esas miran si el lote tenía alerta activa en ese instante, no desde qué pantalla se registró el uso. |
+| `fecha` | LocalDateTime | America/Lima |
+| `nota` | String(200) | opcional |
+
+`AJUSTE` existe para las correcciones de E7 #1: si el dueño edita la cantidad de un lote de 5 a 3, queda un `AJUSTE` de −2 además de la fila de historial.
+
+**FEFO** — algoritmo de `USO` de cantidad *Q* sobre un insumo:
+
+1. Tomar los lotes `VIGENTE` del insumo ordenados por `fechaVencimiento` ascendente, con los `null` (no vencen) al final, y a igualdad por `fechaRegistro` ascendente.
+2. Ir descontando de `cantidadRestante` hasta cubrir *Q*. Por cada lote tocado, un `Movimiento`.
+3. Lote que llega a 0 → `AGOTADO`.
+4. Si los lotes no alcanzan → `InsufficientStockException` (heredada de EasyMype), con el mensaje de cuánto hay.
+
+La `MERMA` ("Se malogró") es siempre sobre **un lote concreto**, nunca FEFO: el usuario señala el balde que se malogró. Deja el lote en `MERMADO` con `cantidadRestante = 0`.
+
+### 2.8 `Alerta` y `CambioRegistro`
+
+**`Alerta`**
+
+| Campo | Notas |
+|---|---|
+| `id`, `empresa` | — |
+| `insumo` | FK, siempre presente |
+| `lote` | FK, nullable: presente en VENCE_PRONTO/VENCIDO, nulo en STOCK_BAJO |
+| `tipo` | TipoAlerta |
+| `estado` | EstadoAlerta (por defecto `ACTIVA`) |
+| `mensaje` | texto ya armado en español ("Vence mañana: Salsa de ají · 5 baldes · úsala primero") |
+| `leida`, `fechaLeida` | heredados de EasyMype |
+| `createdAt`, `fechaResolucion`, `usuarioResolucion` | — |
+
+Reglas (reusando el patrón de `StockAlertListener`):
+- **Anti-duplicado**: no se crea una alerta del mismo tipo para el mismo lote/insumo si ya hay una `ACTIVA`.
+- **Auto-resolución**: si el insumo vuelve a estar ≥ mínimo, sus alertas `STOCK_BAJO` activas pasan a `RESUELTA_REPUESTA` (esto es lo que cuenta un "quiebre evitado").
+- **Generación**: proceso `@Scheduled` diario a la hora configurada **y** al registrar cualquier movimiento (`producto.md` §3).
+- Alerta `VENCE_PRONTO` cuyo lote vence sin que nadie la toque → `EXPIRADA` + el lote pasa a `VENCIDO`.
+
+**`CambioRegistro`** (E7 #3)
+
+| Campo | Notas |
+|---|---|
+| `id`, `empresa` | — |
+| `tipoEntidad` | INSUMO \| LOTE |
+| `entidadId` | id del insumo o del lote |
+| `tipoCambio` | CREACION \| EDICION \| ELIMINACION |
+| `campo` | nombre legible: "Fecha de vencimiento", "Cantidad", "Mínimo" |
+| `valorAnterior` / `valorNuevo` | String (se guarda ya formateado; `null` en creación) |
+| `usuario` | FK — "qué cuenta lo hizo" |
+| `fecha` | LocalDateTime |
+
+Una fila **por campo modificado**, no una por operación: así la vista muestra "Fecha de vencimiento: 30/10 → 30/11" en vez de un JSON. Se escribe desde el servicio, en la misma transacción. Visible por insumo, por lote, y en una vista general accesible al dueño.
+
+### 2.9 Lista de compras y métricas de Semana
+
+**Lista de compras** (`producto.md` §3b, prototipo pantalla 7)
+
+```
+Entran los insumos activos con  stockActual < minimo
+cantidadSugerida = minimo − stockActual     (en la unidad del insumo)
+```
+
+"Marcar como comprado" sobre los seleccionados → por cada uno, crea un `Lote` con `cantidad = cantidadSugerida` (editable) y pide fecha de vencimiento con las mismas 4 opciones simples; registra `COMPRA`; cierra la alerta `STOCK_BAJO` como `RESUELTA_REPUESTA`.
+
+"Enviar por WhatsApp": se arma el texto en el **frontend** y se abre `https://wa.me/?text=...`. Sin API, sin backend.
+
+**Semana — ventana rodante de 7 días (D4):** `[hoy − 6 días 00:00, ahora]` en `America/Lima`. En la UI la sección se titula **"Semana"** y lleva debajo la etiqueta **"Últimos 7 días"**, para que nadie la confunda con una semana calendario. Rodante y no lunes–domingo porque así siempre tiene datos, incluido el día de la feria.
+
+| Métrica | Definición exacta |
+|---|---|
+| **S/ dinero que se dejó de perder** | `Σ movimiento.valorizado` de los movimientos `USO` dentro de la ventana que cumplen: (a) el lote tenía una alerta `VENCE_PRONTO` **en estado `ACTIVA` en el instante del movimiento**, y (b) la fecha del movimiento es **anterior o igual** a `lote.fechaVencimiento`. **No importa desde dónde se registró el uso** (D3): vale igual si se tocó "Ya la usé" en Alertas, en Inicio o si se registró "− Usé" desde Stock. |
+| **Productos usados a tiempo** | Número de **lotes distintos** que aparecen en los movimientos del punto anterior. |
+| **Quiebres de stock evitados** | Número de alertas `STOCK_BAJO` que dentro de la ventana pasaron de `ACTIVA` a `RESUELTA_REPUESTA` **sin que el insumo llegara a 0** en el intervalo (se comprueba contra los movimientos del insumo entre la creación de la alerta y su resolución). |
+| *Contraste honesto* — **S/ perdido** | `Σ valorizado` de los `MERMA` de la ventana **+** `Σ cantidadRestante × costoUnitario` de los lotes que pasaron a `VENCIDO` dentro de la ventana. |
+| *Contraste honesto* — **Productos perdidos** | lotes `MERMADO` + lotes `VENCIDO` en la ventana. |
+
+Si no hay datos, se muestra `S/ 0` con la frase "Aún no hay movimientos en los últimos 7 días" — nunca un número inventado (prototipo pantalla 9: "Los números se llenan durante la prueba; no se inventan").
+
+**Cómo se comprueba "tenía alerta activa en ese instante" (D3).** No se mira `movimiento.alertaOrigen`, sino la vida de la alerta:
+
+```
+existe Alerta a  tal que
+    a.lote  = movimiento.lote
+    a.tipo  = VENCE_PRONTO
+    a.createdAt        <= movimiento.fecha
+    (a.fechaResolucion is null  OR  a.fechaResolucion >= movimiento.fecha)
+```
+
+Por eso `Alerta` necesita `createdAt` y `fechaResolucion` fiables: son datos de cálculo, no solo de auditoría. Y como el `USO` por FEFO puede repartirse entre varios lotes, **cada movimiento se evalúa por separado**: en un mismo uso puede haber un lote que sí tenía alerta (suma) y otro que no (no suma).
+
+Efecto práctico de D3: el dueño que trabaja desde la pantalla Stock, sin pasar nunca por Alertas, igual ve sus números subir. Eso hace la métrica más representativa de lo que realmente se evitó perder, al costo de atribuirle a Traza usos que quizá el restaurante habría hecho igual. Al presentarla conviene decirlo así: *"lotes que estaban avisados como por vencer y se usaron antes de vencer"*, que es exactamente lo que mide.
+
+### 2.10 Relaciones y paleta
+
+```
+Empresa 1─n Usuario
+Empresa 1─n Insumo 1─n Lote 1─n Movimiento
+Empresa 1─n Alerta        (n─1 Insumo, n─0..1 Lote)
+Empresa 1─n CambioRegistro
+Empresa 1─1 ConfiguracionAlertaEmpresa
+Usuario 1─n Movimiento / CambioRegistro / Alerta(resolución)
+Movimiento n─0..1 Alerta  (alertaOrigen)
+```
+
+Paleta tomada del prototipo (no la azul/slate de EasyMype): fondo `#F2EDE6`, tinta `#2B2018`, acento `#CB6843` (terracota), verde acción `#4E7A5E`, ámbar `#E0A82E`, rojo `#C0503A`. Todo estado se muestra con **color y palabra**.
+
+---
+
+## 3. Endpoints REST
+
+Base `/api/v1`. Todo requiere JWT salvo `/auth/**`. Todo filtra por `usuario.empresa.id`; nunca se acepta un `empresaId` del cliente. Roles: **D** = DUENO, **E** = ENCARGADO.
+
+### Auth y usuarios
+
+| Método | Ruta | Request | Response | Rol |
+|---|---|---|---|---|
+| POST | `/auth/register` | `{username, email, password, firstName, lastName, empresaNombre}` | `201 {token, username, email, role, empresaId}` | público |
+| POST | `/auth/login` | `{username, password}` | `200 AuthResponse` | público |
+| GET | `/usuarios` | — | `200 [{id, username, nombre, email, role, enabled}]` | D |
+| POST | `/usuarios` | `{username, email, password, firstName, lastName, role}` | `201 UsuarioResponse` | D |
+| PATCH | `/usuarios/{id}` | `{role?, enabled?}` | `200` | D |
+
+### Inicio
+
+| Método | Ruta | Response | Rol |
+|---|---|---|---|
+| GET | `/inicio` | `{fecha, vencenEstaSemana, stockBajo, todoBien, vencePrimero:[{loteId, codigo, insumoId, insumoNombre, cantidad, unidad, fechaVencimiento, diasParaVencer, etiqueta, nivel}]}` | D, E |
+
+`vencePrimero` = lotes VIGENTE con vencimiento, ordenados ascendente, **los primeros 10** con un "ver todos" que lleva a la lista completa (D10). Los 3 contadores cuentan **insumos** (D5): `vencenEstaSemana` = insumos con ≥1 lote que vence en ≤7 días; `stockBajo` = insumos con `stock < minimo`; `todoBien` = el resto de los activos. Un insumo que esté en las dos primeras cuenta en las dos, pero nunca en `todoBien`, de modo que los tres contadores suman el total de insumos activos solo cuando no hay solapamiento.
+
+### Insumos y stock
+
+| Método | Ruta | Request / Response | Rol |
+|---|---|---|---|
+| GET | `/insumos` | `?buscar=` → `200 [{id, codigo, nombre, unidad, minimo, stockActual, estadoStock, nivelPct, proximoVencimiento, costoUnitarioReferencia}]` | D, E |
+| GET | `/insumos/{id}` | `200` detalle + `lotes[]` + `ultimosMovimientos[]` | D, E |
+| POST | `/insumos` | `{nombre, unidad, minimo, costoUnitarioReferencia?}` → `201` | D |
+| PUT | `/insumos/{id}` | igual → `200` (graba `CambioRegistro` por campo) | D |
+| DELETE | `/insumos/{id}` | `204` (baja lógica `activo=false`; `409` si tiene lotes vigentes) | D |
+| GET | `/insumos/frecuentes` | `?limite=8` → `200 [{id, codigo, nombre, unidad, cantidadesFrecuentes:[...]}]` | D, E |
+
+`/insumos/frecuentes` alimenta la columna 1 de la pantalla de 3 toques ("los más usados primero"), ordenado por número de movimientos de los últimos 30 días; `cantidadesFrecuentes` son los 3 valores de compra más repetidos, que llenan la columna 2.
+
+### Lotes
+
+| Método | Ruta | Request / Response | Rol |
+|---|---|---|---|
+| GET | `/insumos/{id}/lotes` | `?estado=` → `200 [LoteResponse]` | D, E |
+| POST | `/lotes` | `{insumoId, cantidad, fechaVencimiento?, costoTotal?, fechaRegistro?}` → `201` (registra COMPRA) | D, E |
+| PUT | `/lotes/{id}` | `{cantidadRestante?, fechaVencimiento?, costoTotal?}` → `200` — **E7 #1**; genera `CambioRegistro` + `AJUSTE` | D, E |
+| DELETE | `/lotes/{id}` | `204` — solo si no tiene usos; si no, `409` | D |
+| GET | `/lotes/por-vencer` | `?dias=7` → `200 [LoteResponse]` | D, E |
+
+### Movimientos
+
+| Método | Ruta | Request / Response | Rol |
+|---|---|---|---|
+| POST | `/movimientos/uso` | `{insumoId, cantidad, alertaId?}` → `201 {movimientos:[...], stockResultante, estadoResultante}` (FEFO) | D, E |
+| POST | `/movimientos/uso-lote` | `{loteId, cantidad, alertaId?}` → `201` — el botón "Ya la usé" de un lote concreto | D, E |
+| POST | `/movimientos/merma` | `{loteId, cantidad?, motivo?, alertaId?}` → `201` — "Se malogró"; sin `cantidad` consume el resto del lote | D, E |
+| GET | `/movimientos` | `?insumoId=&desde=&hasta=&tipo=` → `200 [MovimientoResponse]` | D, E |
+
+Errores: `400` validación, `409 InsufficientStock` ("Solo quedan 8 kg de Pollo"), `404` no encontrado o de otra empresa, `403` rol insuficiente.
+
+### Alertas, lista de compras, Semana, configuración, historial
+
+| Método | Ruta | Request / Response | Rol |
+|---|---|---|---|
+| GET | `/alertas` | `?estado=ACTIVA` → `200 [{id, tipo, estado, mensaje, insumo{}, lote{}?, createdAt, acciones:[...]}]` | D, E |
+| POST | `/alertas/{id}/usada` | `{cantidad?}` → `200` — "Ya la usé": movimiento USO con `alertaOrigen` + alerta `RESUELTA_USADA` | D, E |
+| POST | `/alertas/{id}/malograda` | `{cantidad?}` → `200` — "Se malogró" | D, E |
+| POST | `/alertas/{id}/a-compras` | `200` — marca el insumo para la lista de compras | D, E |
+| PATCH | `/alertas/{id}/leida` | `200` | D, E |
+| DELETE | `/alertas/{id}` | `204` — descartar | D, E |
+| GET | `/lista-compras` | `200 [{insumoId, codigo, nombre, unidad, hay, minimo, comprar}]` | D, E |
+| POST | `/lista-compras/comprado` | `{items:[{insumoId, cantidad, fechaVencimiento?, costoTotal?}]}` → `201 {lotesCreados:[...]}` | D, E |
+| GET | `/semana` | `200 {desde, hasta, dineroNoPerdido, productosUsadosATiempo, quiebresEvitados, dineroPerdido, productosPerdidos, hayDatos}` | D |
+| GET / PUT | `/configuracion-alertas` | `{avisoEnApp, horaResumenDiario, correoResumen, umbralStockBajo, umbralQuedaPoco, diasAvisoVencimiento}` | D |
+| GET | `/historial` | `?tipoEntidad=&entidadId=&desde=&hasta=` → `200 [{fecha, usuario, tipoEntidad, entidadCodigo, tipoCambio, campo, valorAnterior, valorNuevo}]` | D |
+
+**D7**: `/semana` y `/historial` general son **solo para el dueño**. Un encargado ve el historial del insumo o lote que abre (necesita ver que corrigió bien una fecha), pero no la vista general ni ninguna cifra de dinero. En el frontend eso significa que la barra de navegación del encargado tiene 3 destinos, no 4.
+
+---
+
+## 4. Mapa de pantallas
+
+| Ruta | Pantalla | Reutiliza de EasyMype | Nuevo |
+|---|---|---|---|
+| `/login` | Login | `Login.tsx` casi entero, `AuthContext` | marca y paleta |
+| `/registro` | Crear restaurante | `Register.tsx` | copy en español peruano |
+| `/` | **Inicio** | `StatCard` ×3, `PageHeader`, `LoadingSpinner`, `EmptyState` | `FilaVencimiento` (nombre, cantidad, etiqueta de tiempo, color, botón "Ya la usé") |
+| `/stock` | **Stock** | armazón de `Products.tsx`, `useProducts` → `useStock`, `StockBadge`, buscador | `BarraNivel`, botones "+ Compré" / "− Usé" |
+| `/stock/nuevo` | **Registrar compra (3 toques)** | nada directamente; patrón de formulario de `ProductModal` | 3 columnas de botones grandes (`SelectorGrande`), resumen en una línea, `Guardar` |
+| `/stock/:id` | **Detalle de insumo** | `PageHeader`, `InsumoModal` (ex `ProductModal`) | lista de lotes editables (E7 #1) + historial del insumo (E7 #3) |
+| `/alertas` | **Alertas** | armazón de `Alerts.tsx`, `useAlerts`, `AlertasConfigPanel` | `TarjetaAlerta` con acción en un toque |
+| `/alertas/compras` | **Lista de compras** | `EmptyState`, `LoadingSpinner` | `ItemCompra` con checkbox, "Marcar como comprado", "Enviar por WhatsApp" |
+| `/semana` | **Semana** (solo dueño) | `StatCard` ×3 | subtítulo "Últimos 7 días", bloque de contraste (perdido) y pregunta guía |
+| `/historial` | **Historial** (solo dueño) | armazón de tabla de `Products.tsx` | filtros por entidad y fecha |
+| `/usuarios` | **Usuarios** (solo dueño) | patrón tabla + modal | — |
+| `*` | NotFound | `NotFound.tsx` | — |
+
+Navegación: `Layout` con `Sidebar` en ≥ `md` y `BarraInferior` en `< md`. Cuatro destinos para el dueño: Inicio · Stock · Alertas · Semana. **Para el encargado son tres** (sin Semana, D7), y `/semana` y `/historial` le responden 403 si los pide a mano. "Lista de compras" cuelga de Alertas; "Historial" y "Usuarios" del menú del usuario, no de la barra principal — así la barra queda en 4 como manda `producto.md`.
+
+Cada pantalla abre con una línea de ayuda en el `PageHeader` (E7 #4) y, donde hay colores, una leyenda descartable.
+
+---
+
+## 5. Plan por fases (~6 semanas)
+
+Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y el checklist de abajo marcado. Son 7 fases porque F4 (pantallas) es demasiado grande para una sola semana y conviene partirla.
+
+---
+
+### F1 · Trasplante — copiar y recortar EasyMype (semana 1, días 1–3)
+
+**Objetivo:** que `backend/` y `frontend/` existan, compilen, arranquen y no contengan una sola línea de ventas, gastos, proyectos, tablas ni reglas.
+
+- [ ] Copiar `easymype-back` → `backend/` sin `.git`, `target/`, `.idea/`, `.mvn/wrapper/*.jar`
+- [ ] Renombrar el paquete `com.easymype.backend` → `com.traza.backend` (mover carpetas + buscar/reemplazar imports)
+- [ ] `pom.xml`: `artifactId=traza-backend`, `name=Traza`; `spring.application.name=Traza`
+- [ ] Borrar entidades, repos, servicios, controladores, DTOs, mappers y tests de ventas / gastos / proyectos / tablas / celdas / plantillas / reglas / categorías / dashboard (lista completa en §1)
+- [ ] Limpiar las relaciones que quedan colgando en `Empresa` y `Usuario`
+- [ ] **Secretos (obligatorio, D-Resend):** el `application.properties` de Traza se escribe desde cero, no se copia. Ni la clave de Resend ni el JWT secret de EasyMype llegan a `backend/`:
+  - `app.jwt.secret=${APP_JWT_SECRET}` — **sin valor por defecto**; si la variable falta, la app no arranca (es lo correcto: un secreto por defecto en producción es un secreto público)
+  - `resend.api.key=${RESEND_API_KEY:}` — vacío por defecto; el envío de correo se desactiva solo si no hay clave
+  - credenciales de BD y `app.cors.allowed-origins` también por variable
+  - **quitar `server.error.include-stacktrace=always`**
+  - antes del primer commit: `grep -rE "re_[A-Za-z0-9]|404E6352" backend/` debe salir vacío
+- [ ] Crear `backend/.env.example` y `docker-compose.yml` con solo el servicio `db`
+- [ ] `./mvnw clean compile` verde; la app arranca contra PostgreSQL local
+- [ ] Copiar `easymype-front` → `frontend/` sin `node_modules/`, `dist/`, `.claude/`
+- [ ] Borrar páginas, hooks, api y componentes de las secciones eliminadas (§1.6–1.8); dejar el router con Login / Register / una página vacía
+- [ ] Renombrar a Traza (`package.json`, `index.html`, `Sidebar`); quitar los `console.log` de `apiClient`
+- [ ] Crear `frontend/.env.example` (`VITE_API_URL`)
+- [ ] `npm install && npm run build && npm run lint` verdes
+- [ ] Un README corto en la raíz con cómo levantar las dos partes
+
+**Terminado cuando:** `./mvnw clean compile` y `npm run build` pasan, `grep -ri "easymype" backend/src frontend/src` no devuelve nada, el grep de secretos sale vacío, y un `register` + `login` por Postman devuelve un JWT válido.
+
+**Cómo probarlo:** `docker compose up db` → `./mvnw spring-boot:run` → POST `/api/v1/auth/register` → copiar el token → GET de cualquier endpoint protegido con y sin token (200 / 401). En el front, `npm run dev`, registrarse y llegar a la pantalla vacía.
+
+---
+
+### F2 · Modelo de datos e historial (semana 1 día 4 – semana 2)
+
+**Objetivo:** el dominio de Traza existe en la base y las reglas de cálculo están probadas, aunque todavía no haya API ni pantallas.
+
+- [ ] Enums de §2.1
+- [ ] `Insumo` (con `codigo` correlativo por empresa), `Lote`, `Movimiento`, `Alerta`, `CambioRegistro`, `ConfiguracionAlertaEmpresa` adaptada
+- [ ] Repositorios con sus consultas por empresa
+- [ ] `StockCalculator`: `stockActual`, `estadoStock`, `nivelPct` (§2.5)
+- [ ] `FechasUtil`: `America/Lima`, `diasParaVencer`, etiqueta de tiempo (§2.6)
+- [ ] `MovimientoService` con FEFO, merma y `InsufficientStockException`
+- [ ] `HistorialService`: registra un `CambioRegistro` por campo modificado
+- [ ] `ListaComprasService` y `SemanaService` con las definiciones de §2.9
+- [ ] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, las 3 métricas de Semana (incluido el caso sin datos)
+- [ ] Pruebas específicas de D3 y D4: uso registrado desde Stock sobre un lote con alerta activa **sí** suma; uso de un lote sin alerta **no** suma; uso después de la fecha de vencimiento **no** suma; un `USO` por FEFO que toca dos lotes, uno con alerta y otro sin, suma solo el primero; un movimiento de hace 8 días queda fuera de la ventana y uno de hace 6 días queda dentro
+- [ ] Datos de demo en `DataInitializer` bajo perfil `demo`
+
+**Terminado cuando:** `./mvnw test` verde con ≥ 25 pruebas de lógica de negocio, el esquema se crea solo y, con el perfil `demo`, la base tiene el restaurante de ejemplo (1 lote vence mañana, 2 en ≤7 días, 2 insumos bajo el mínimo, el resto bien).
+
+**Cómo probarlo:** `./mvnw test`; luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y revisar las tablas con `psql` o cualquier cliente: los stocks derivados deben coincidir con la suma de lotes.
+
+---
+
+### F3 · API REST y pruebas (semana 3)
+
+**Objetivo:** todos los endpoints de §3 funcionando, con rol y empresa verificados.
+
+- [ ] `Role` → `DUENO`/`ENCARGADO` y `@PreAuthorize` en todos los controladores
+- [ ] `InsumoController`, `LoteController`, `MovimientoController`
+- [ ] `AlertaController` con las acciones de un toque y `alertaOrigen` en el movimiento
+- [ ] `ListaComprasController`, `SemanaController`, `InicioController`
+- [ ] `ConfiguracionAlertaController`, `HistorialController`, `UsuarioController`
+- [ ] Generación de alertas: `@Scheduled` diario a la hora configurada + al registrar movimientos (listener adaptado)
+- [ ] Auto-resolución de `STOCK_BAJO` al reponer; `EXPIRADA` + lote `VENCIDO` al pasar la fecha
+- [ ] DTOs y mappers; validación Bean Validation en todos los request
+- [ ] Pruebas `@WebMvcTest` por controlador (200/400/403/404/409) y **una prueba explícita de aislamiento multi-tenant**: el usuario de la empresa A recibe 404 al pedir un insumo de la empresa B
+- [ ] Colección de Postman o archivo `.http` en `docs/`
+
+**Terminado cuando:** `./mvnw test` verde, todos los endpoints de §3 responden, ninguno filtra datos de otra empresa y un encargado recibe 403 en los endpoints de dueño.
+
+**Cómo probarlo:** recorrer el flujo completo por Postman — registrar restaurante → crear insumo → crear lote que vence mañana → forzar el proceso de alertas → ver la alerta → POST `/alertas/{id}/usada` → comprobar que el stock bajó, la alerta quedó `RESUELTA_USADA` y `/semana` subió.
+
+---
+
+### F4a · Esqueleto del frontend, Inicio y Stock (semana 4)
+
+**Objetivo:** las dos pantallas que el usuario mira todos los días.
+
+- [ ] Paleta y tipografía del prototipo en `index.css` (tokens Tailwind v4)
+- [ ] `Layout` responsive: sidebar en escritorio, barra inferior en celular
+- [ ] `types/index.ts` reescrito; `api/insumos.ts`, `lotes.ts`, `movimientos.ts`, `alertas.ts`, `inicio.ts`, `semana.ts`
+- [ ] `StatCard` con variantes semánticas; `EstadoBadge` con color **y** palabra; `BarraNivel`
+- [ ] **Inicio**: 3 contadores + lista "Vence primero" + "Ya la usé" en un toque
+- [ ] **Stock**: tabla Insumo · Hay · Mínimo · Nivel · Estado, buscador por nombre y código, "+ Compré" / "− Usé"
+- [ ] Estados de carga, vacío y error en ambas
+
+**Terminado cuando:** con la base en modo demo, Inicio muestra 3/2/14 y la lista ordenada por vencimiento con los colores correctos; "Ya la usé" baja el stock sin recargar la página; Stock refleja los 5 insumos del prototipo con sus estados.
+
+**Cómo probarlo:** navegador a 1280px y a 375px (barra inferior visible, nada de scroll horizontal); registrar un uso y verificar que Inicio y Stock quedan consistentes.
+
+---
+
+### F4b · Registrar compra, Alertas, Lista de compras y Semana (semana 5)
+
+**Objetivo:** cerrar el ciclo completo de uso.
+
+- [ ] **Registrar compra en 3 toques**: 3 columnas (`/insumos/frecuentes`, cantidades frecuentes, 4 opciones de vencimiento), resumen en una línea, Guardar; "Otro…" crea el insumo sobre la marcha
+- [ ] **− Usé**: el mismo patrón, sin la columna de vencimiento
+- [ ] **Alertas**: tarjetas de vencimiento ("Ya la usé" / "Se malogró") y de stock bajo ("Agregar a compras") + panel "Cómo te avisamos"
+- [ ] **Lista de compras**: checkboxes, cantidad sugerida, "Marcar como comprado" (con fecha de vencimiento), "Enviar por WhatsApp" vía `wa.me`
+- [ ] **Semana** (solo dueño): 3 contadores con subtítulo "Últimos 7 días" + bloque de contraste (perdido) + pregunta guía; "aún no hay datos" cuando corresponde
+- [ ] **Detalle de insumo**: editar insumo, editar lotes (cantidad y fecha — E7 #1) e historial del insumo (E7 #3)
+
+**Terminado cuando:** se puede registrar una compra en 3 toques sin teclear, resolver una alerta desde Alertas, enviar la lista por WhatsApp y ver los 3 números de Semana cambiar tras resolver una alerta de vencimiento.
+
+**Cómo probarlo:** recorrido completo en el navegador partiendo de base vacía: crear restaurante → registrar 3 compras → registrar un uso → esperar/forzar alertas → resolver una → mirar Semana. Contar los toques de la compra: deben ser 3 + Guardar.
+
+---
+
+### F5 · Ajustes de E7, ayudas en pantalla y datos de demo (semana 6, días 1–3)
+
+**Objetivo:** cerrar los 4 puntos obligatorios del feedback E7 y dejar la demo lista.
+
+- [ ] **E7 #1 — editar lo registrado:** fecha de vencimiento y cantidad de un lote editables desde el detalle del insumo y desde la fila de Inicio; cada edición deja `CambioRegistro` + `AJUSTE`
+- [ ] **E7 #2 — ID interno:** `#0042` / `#L0137` visibles en gris pequeño en Stock, detalle, alertas e historial; el buscador encuentra por código
+- [ ] **E7 #3 — historial:** pestaña por insumo/lote y vista general `/historial` para el dueño, con qué cambió, de qué a qué, quién y cuándo
+- [ ] **E7 #4 — señalización:** una línea de ayuda por sección, leyenda de colores descartable (recordada en `localStorage`), textos en español peruano revisados uno por uno
+- [ ] `/usuarios`: el dueño crea encargados
+- [ ] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo)
+- [ ] Revisión de accesibilidad mínima: contraste, tamaño de toque ≥ 44 px, nunca solo color
+
+**Terminado cuando:** los 4 ajustes de E7 se pueden demostrar en vivo uno por uno, y alguien que nunca vio la app entiende cada sección sin explicación.
+
+**Cómo probarlo:** prueba con una persona ajena al proyecto: que registre una compra, se equivoque de fecha a propósito, la corrija y encuentre la corrección en el historial — sin ayuda.
+
+---
+
+### F6 · Despliegue (semana 6, días 4–5)
+
+- [ ] `Dockerfile` del backend y perfil `prod`. Sobre `ddl-auto`: se mantiene `update` hasta F6 y en F6 se decide si pasar a `validate`; es la única decisión técnica que queda abierta y no bloquea nada antes de esa fecha
+- [ ] Railway: proyecto, PostgreSQL, variables (`APP_JWT_SECRET` **generado nuevo, nunca el de EasyMype**, `APP_CORS_ALLOWED_ORIGINS`, credenciales de BD)
+- [ ] Frontend en **Vercel** (D11) con `VITE_API_URL` apuntando a Railway; `vercel.json` con rewrite SPA
+- [ ] CORS de producción verificado; HTTPS; sin stacktraces expuestos
+- [ ] Cuenta de demo cargada en producción y probada **desde un celular real**
+- [ ] `docs/decisiones.md` y este plan al día
+
+**Terminado cuando:** la URL pública funciona desde un celular con datos móviles, el ciclo completo (compra → alerta → "Ya la usé" → Semana) corre en producción, y el `.env` no está en git.
+
+**Cómo probarlo:** abrir la URL en un celular ajeno, crear un restaurante nuevo y hacer el recorrido completo cronometrando la compra.
+
+---
+
+### F7 · Colchón y feria (semana 6, resto)
+
+- [ ] Arreglar lo que salga de la prueba con usuarios reales
+- [ ] Guion de demo de 3 minutos
+- [ ] Plan B: captura de pantalla o video por si falla el internet de la feria
+- [ ] Revisión final de seguridad: ningún endpoint sin `@PreAuthorize`, ninguna consulta sin filtro de empresa, ningún secreto en git
+
+> **Reserva deliberada.** Seis semanas para una persona sola es ajustado.
+>
+> Si **sobra** tiempo, el orden para gastarlo es: importador de CSV/Excel (D8, el gancho más fuerte para la feria porque varios entrevistados ya usan Excel) → resumen diario por correo (D9) → pulido visual.
+>
+> Si hay que **recortar**, el orden de sacrificio es: `/usuarios` (un solo usuario por restaurante en la demo) → vista general de historial (dejar solo el historial por insumo) → contraste de pérdidas en Semana. **Nunca** se sacrifican: las alertas de vencimiento, la pantalla de 3 toques, ni los 4 puntos de E7.
+
+---
+
+## 6. Riesgos y preguntas abiertas para Rafael
+
+### Riesgos
+
+| # | Riesgo | Mitigación |
+|---|---|---|
+| 1 | **Secretos heredados de EasyMype**: la clave de Resend (`resend.api.key=re_...`) y el JWT secret por defecto (`404E6352...`) están escritos en claro en su `application.properties`. Si se copian, quedan en el repo de Traza. | Rafael revoca la clave de Resend por su cuenta. En F1 el `application.properties` se **escribe desde cero**, con `APP_JWT_SECRET` sin valor por defecto y `RESEND_API_KEY` vacío, más un grep de verificación antes del primer commit (checklist de F1). |
+| 2 | `server.error.include-stacktrace=always` en EasyMype filtra la estructura interna en cada error. | Quitarlo en F1. |
+| 3 | **El stock derivado es el cambio más caro.** En EasyMype es una columna; en Traza es una suma sobre lotes. Si se calcula ingenuamente en cada fila de la tabla Stock, son N+1 consultas. | Una sola consulta agregada (`GROUP BY insumo_id`) en `InsumoRepository`. Si rinde mal, columna `stockCache` recalculada en cada movimiento — pero solo si se mide el problema. |
+| 4 | **6 semanas, una persona.** Es el riesgo principal. | Fases cortas con commit al final de cada una, y el orden de sacrificio ya escrito arriba. |
+| 5 | Métricas de Semana en cero el día de la feria si la demo arranca vacía. | Datos de demo que ya incluyen alertas resueltas dentro de la ventana de 7 días. |
+| 6 | Confusión entre "bajo el mínimo" y "Stock bajo (rojo)" (§2.5, D1): son dos cosas distintas y es fácil equivocarse al implementar. | Dos métodos con nombres distintos (`estaBajoElMinimo()` / `calcularEstado()`), probados por separado. |
+| 7 | **D3 exige saber si una alerta estaba viva en un instante pasado.** Si `fechaResolucion` no se graba bien, o si una alerta se borra en duro, la métrica de dinero queda mal en silencio — y es la cifra que se enseña en la feria. | `fechaResolucion` se escribe siempre en el servicio, nunca desde un listener asíncrono; las alertas se descartan con estado `DESCARTADA`, nunca con `DELETE` real. Probado en F2. |
+| 8 | La ventana rodante de 7 días (D4) hace que las cifras **bajen solas** con el paso de los días si no hay actividad nueva. En la feria puede parecer un error. | Los datos de demo se generan **relativos a la fecha de ejecución**, no con fechas fijas, para que la ventana siempre los contenga. |
+| 9 | El frontend de EasyMype no tiene ninguna prueba y el backend no tiene pruebas de integración de la lógica nueva. | El peso de las pruebas va en el backend (F2 y F3), que es donde está la lógica. El frontend se prueba a mano con el recorrido guion. |
+| 10 | `ddl-auto=update` en producción puede dejar la base en un estado raro tras un cambio de modelo. | Mantener `update` durante el desarrollo y decidir en F6 (única decisión técnica abierta, ver abajo). |
+
+### Preguntas abiertas
+
+**Ninguna de producto.** Las 12 que había se cerraron el 26 de octubre de 2026 y están en `docs/decisiones.md` (D1–D12); este plan y `docs/producto.md` ya las reflejan.
+
+Queda una sola decisión técnica, que no bloquea nada antes de F6:
+
+- **`ddl-auto` en producción.** Se trabaja con `update` durante el desarrollo. En F6 se decide si el perfil `prod` pasa a `validate` (más seguro: la app no arranca si el esquema no coincide, pero obliga a versionar el esquema a mano) o se queda en `update` (más simple, riesgo de dejar la base en un estado raro tras un cambio de modelo). Dado que es una demo de feria con una sola base, lo previsible es quedarse en `update`.
+
+Si al implementar aparece algo que `docs/producto.md` no responde, la regla de `CLAUDE.md` sigue en pie: preguntar antes de inventarlo, y anotar la respuesta en `docs/decisiones.md` como D13 en adelante.

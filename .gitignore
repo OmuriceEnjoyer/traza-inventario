@@ -60,3 +60,6 @@ desktop.ini
 
 # --- Archivos comprimidos / builds sueltos ---
 *.zip
+
+# --- Documentos con datos personales de entrevistados (solo local) ---
+docs/feedback-E7.pdf
