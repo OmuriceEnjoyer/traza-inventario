@@ -400,7 +400,7 @@ Mensaje: "Crema de ají: se botaron 2 de los últimos 5 baldes. Lo que usas alca
 | **Qué se botó** | lista de lotes `MERMADO` + `VENCIDO` en la ventana (insumo, cantidad, unidad, motivo), **cada lote una sola vez** aunque haya pasado por los dos estados. |
 | **Semana anterior** | la misma `S/ botado` sobre los 7 días anteriores, para la frase "(La semana anterior: S/ 80.)" |
 
-Sin pérdidas: "No se botó nada en los últimos 7 días". Para que el valor de un lote vencido quede congelado, al pasar a `VENCIDO` se registra su valor (p. ej. en un campo `valorPerdido` del lote o en un `Movimiento` de tipo `MERMA` con `nota = "vencido"`; se decide en F2 y se anota como D28).
+Sin pérdidas: "No se botó nada en los últimos 7 días". Para que el valor de un lote vencido quede congelado, al pasar a `VENCIDO` se registra su valor (p. ej. en un campo `valorPerdido` del lote o en un `Movimiento` de tipo `MERMA` con `nota = "vencido"`; se decide en F2 y se anota como D30).
 
 **Cuánto gastaste en compras (D26, opcional)** — `Σ valorizado` de los `COMPRA` de los últimos 7 días + los 3 insumos con mayor monto. Solo si sobra tiempo en F5.
 
@@ -568,7 +568,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] `FechasUtil`: `America/Lima`, `diasParaVencer`, etiqueta de tiempo (§2.6)
 - [ ] `MovimientoService` con FEFO, merma y `InsufficientStockException`
 - [ ] `HistorialService`: registra un `CambioRegistro` por campo modificado
-- [ ] `ListaComprasService` y `ResumenComprasService` con las definiciones de §2.9 (D23–D25; D26 queda para F5). Decidir y anotar como D28 cómo se congela el valor de un lote al vencer
+- [ ] `ListaComprasService` y `ResumenComprasService` con las definiciones de §2.9 (D23–D25; D26 queda para F5). Decidir y anotar como D30 cómo se congela el valor de un lote al vencer
 - [ ] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, y los cálculos de Compras (incluidos los casos sin datos)
 - [ ] Pruebas específicas de Compras: **D23** consumo diario ignora `MERMA` y ajustes, "aprendiendo" con < 7 días o < 2 usos, `diasCobertura` en 0/1/3/4 y con stock 0; **D24** insumo con 2 de 5 lotes perdidos aparece y uno con 10 % no, la sugerencia solo sale si es menor a la compra típica, sin consumo no hay sugerencia; **D25/D17** lote vencido y luego mermado cuenta una vez, ventana de 7 días (movimiento de hace 6 días dentro, de hace 8 fuera) y comparación con los 7 anteriores; **D27** el encargado recibe los montos en `null`. Siguen las pruebas de D15 y D21 (consistencia de alertas)
 - [ ] **Pruebas de D14 (marca de tiempo única):** resolver una alerta y su movimiento graba el **mismo** `LocalDateTime` en los dos; un uso registrado **el mismo día** que vence el lote (a cualquier hora, incluidas las 23:59) **sí** cuenta como usado a tiempo; uno del día siguiente no

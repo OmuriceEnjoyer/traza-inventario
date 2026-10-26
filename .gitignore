@@ -63,3 +63,6 @@ desktop.ini
 
 # --- Documentos con datos personales de entrevistados (solo local) ---
 docs/feedback-E7.pdf
+
+# --- Notas locales de Claude Code (entorno de cada máquina) ---
+CLAUDE.local.md
