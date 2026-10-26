@@ -44,7 +44,7 @@ No introducir librerías ni frameworks nuevos sin una razón clara y sin mencion
 - Toda creación/edición/eliminación de insumos y lotes queda en el historial de cambios (quién, qué, cuándo, valor anterior → nuevo).
 - Validar en backend aunque el frontend ya valide.
 - Fechas en zona horaria `America/Lima`.
-- Escribir pruebas para la lógica de negocio (cálculo de vencimientos, estado de stock, lista de compras, métricas semanales).
+- Escribir pruebas para la lógica de negocio (cálculo de vencimientos, estado de stock, lista de compras, consumo diario, sobrecompra y pérdidas de la sección Compras).
 
 ## Comandos
 Backend (desde `backend/`):

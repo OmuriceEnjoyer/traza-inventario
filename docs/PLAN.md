@@ -1,7 +1,7 @@
 # Traza — Plan de desarrollo
 
 > Documento de trabajo. Fuentes: `CLAUDE.md`, `docs/producto.md`, `docs/prototipo.pdf`, `docs/feedback-E7.pdf` y el código de `Material de Referencia/easymype-back` y `easymype-front` (solo lectura).
-> Las decisiones de producto y de diseño las cerró Rafael el 26 de octubre de 2026; están registradas una por una en `docs/decisiones.md` (D1–D21) y este plan ya las refleja. D13–D21 salen de la revisión del plan y afectan sobre todo a la robustez del cálculo de Semana y del ciclo de vida de las alertas. `docs/producto.md` fue corregido en consecuencia (estado de stock y métricas de Semana).
+> Las decisiones de producto y de diseño las cerró Rafael el 26 de octubre de 2026; están registradas una por una en `docs/decisiones.md` (D1–D27) y este plan ya las refleja. D13–D21 salen de la revisión del plan (robustez de alertas y cálculos). **D22–D27 reemplazan la sección "Semana" por "Compras"**: fuera las métricas contrafactuales (dinero dejado de perder, quiebres evitados); dentro lista de compras, "Cuánto te dura", "Qué estás comprando de más" y "Lo que se botó". `docs/producto.md` fue corregido en consecuencia.
 > Fecha de redacción: 26 de octubre de 2026. Horizonte: ~6 semanas (feria ≈ 7 de diciembre de 2026).
 
 ---
@@ -14,7 +14,7 @@ Lo que se hereda casi intacto: el esqueleto de Spring Boot (seguridad JWT, multi
 
 Lo que desaparece por completo: ventas, gastos operativos, proyectos, tablas/columnas/celdas/plantillas dinámicas y reglas de relación. Es aproximadamente el 60 % del código de EasyMype.
 
-Lo que es nuevo y no existe en EasyMype: **`Lote`** (la pieza central: cantidad + fecha de vencimiento), **`Movimiento`** (compra / uso / merma), **`CambioRegistro`** (historial de modificaciones, pedido en E7), el consumo **FEFO**, las alertas de **vencimiento** (EasyMype solo tiene alertas de stock) y las métricas de **Semana**.
+Lo que es nuevo y no existe en EasyMype: **`Lote`** (la pieza central: cantidad + fecha de vencimiento), **`Movimiento`** (compra / uso / merma), **`CambioRegistro`** (historial de modificaciones, pedido en E7), el consumo **FEFO**, las alertas de **vencimiento** (EasyMype solo tiene alertas de stock) y los cálculos de la sección **Compras** (consumo diario, cobertura en días, sobrecompra y pérdidas).
 
 El cambio conceptual más importante: en EasyMype `Producto.stockActual` es una columna que se escribe a mano. En Traza **el stock es derivado**: `stock = Σ cantidadRestante de los lotes vigentes`. Nadie escribe el stock; se escribe el movimiento y el stock sale solo. Esto obliga a repensar `ProductService` entero, no solo a renombrarlo.
 
@@ -34,7 +34,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `Producto` | **ADAPTAR → `Insumo`** | Es el ancestro más cercano, pero cambia mucho: fuera `sku`, `upc`, `precioVenta`, `descripcion`, `categorias`, `stockActual` (pasa a derivado) y `estadoStock` (pasa a derivado). Entra `unidad`, `minimo`, `costoUnitarioReferencia`, `codigo` (el ID visible `#0042` de E7). |
 | `Categoria` | **ELIMINAR** | No aparece en el prototipo ni en `producto.md`. Clasificar insumos es exactamente la función extra que la regla 5 ("más simple") manda no construir. |
 | `EstadoStock` | **ADAPTAR** | `DISPONIBLE/BAJO/AGOTADO` → `BIEN/QUEDA_POCO/STOCK_BAJO` (§2.5). Deja de ser columna: se calcula. |
-| `AlertaInventario` | **ADAPTAR → `Alerta`** | El patrón (tipo, mensaje, leída, `fechaLeida`, empresa, auto-resolución) es justo lo que se necesita. Pero cuelga de `Producto`; en Traza debe poder colgar de un **lote** (vencimiento) o de un **insumo** (stock bajo). Se agrega `estado` para poder cerrar la alerta con el resultado (usada / malograda / repuesta), que es lo que alimenta las métricas de Semana. |
+| `AlertaInventario` | **ADAPTAR → `Alerta`** | El patrón (tipo, mensaje, leída, `fechaLeida`, empresa, auto-resolución) es justo lo que se necesita. Pero cuelga de `Producto`; en Traza debe poder colgar de un **lote** (vencimiento) o de un **insumo** (stock bajo). Se agrega `estado` para poder cerrar la alerta con el resultado (usada / malograda / repuesta) y mantener el panel de Alertas consistente con el stock. |
 | `TipoAlerta` | **ADAPTAR** | `STOCK_BAJO`, `STOCK_AGOTADO` → `VENCE_PRONTO`, `VENCIDO`, `STOCK_BAJO`. |
 | `ConfiguracionAlertaEmpresa` | **ADAPTAR** | Hoy es "un registro por destinatario de correo". Traza necesita una sola fila por empresa con `horaResumenDiario` y `avisoEnApp`, que es lo que muestra el panel "Cómo te avisamos" del prototipo. Correo opcional. |
 | `Venta`, `DetalleVenta` | **ELIMINAR** | Fuera de alcance explícito. |
@@ -67,7 +67,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `ProductService` | **ADAPTAR → `InsumoService`** | Se conserva la forma (CRUD + `getProductoOrThrow(id, empresaId)`), pero `create`/`update` ya no tocan el stock y `recalcularEstadoStock` se sustituye por el cálculo derivado de §2.5. Se borra `resolverCategorias`. |
 | `AlertService` | **ADAPTAR** | `findAll` / `markAsRead` / `delete` por empresa se conservan. Se agrega la generación de alertas de vencimiento y el cierre con resultado (`YA_LA_USE` / `SE_MALOGRO` / `REPUESTO`). |
 | `ConfiguracionAlertaService` | **ADAPTAR** | Se simplifica a leer/guardar una fila por empresa. |
-| `DashboardService` | **ELIMINAR y reescribir → `SemanaService`** | 230 líneas de margen bruto, rentabilidad, rotación, productos inmovilizados y evolución diaria de ventas. Ninguna de sus métricas existe en Traza. Se reescribe desde cero con las 3 métricas de §2.9; se puede mirar su estructura de DTO de salida como referencia de forma, nada más. |
+| `DashboardService` | **ELIMINAR y reescribir → `ResumenComprasService`** | 230 líneas de margen bruto, rentabilidad, rotación, productos inmovilizados y evolución diaria de ventas. Ninguna de sus métricas existe en Traza. Se reescribe desde cero con los cálculos de §2.9 (D23–D26); se puede mirar su estructura de DTO de salida como referencia de forma, nada más. |
 | `EmailService` | **ADAPTAR — fuera de F3 (D9)** | Se conserva la clase y el envío por Resend, pero queda fuera del alcance de F3: se decide en F5 según el tiempo, y solo para el resumen diario. ⚠️ El `application.properties` de EasyMype trae una **clave de Resend hardcodeada**; nunca copiarla (ver §6 Riesgos). |
 | `ProductoStockTableService` | **ELIMINAR** | Sincroniza productos contra las tablas dinámicas. |
 | `SaleService`, `GastoOperativoService`, `ProyectoService`, `TableService`, `ReglaRelacionService`, `CategoryService` | **ELIMINAR** | Sus entidades se eliminan. |
@@ -81,7 +81,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `ProductController` | **ADAPTAR → `InsumoController`** | Se conserva el patrón `@PreAuthorize` + `@AuthenticationPrincipal Usuario` (clave para el multi-tenant). Se borran `/low-stock` y `/out-of-stock` (los sustituye `/stock` con el estado ya calculado). |
 | `AlertController` | **ADAPTAR** | Se agregan las acciones de resolución en un toque. |
 | `ConfiguracionAlertaController` | **ADAPTAR** | GET/PUT de una fila. |
-| `DashboardController` | **ELIMINAR → `SemanaController`** | Reescritura completa. |
+| `DashboardController` | **ELIMINAR → `ComprasController`** | Reescritura completa (lista de compras + resumen). |
 | `SaleController`, `GastoOperativoController`, `ProyectoController`, `TableController`, `CellController`, `PlantillaController`, `ReglaRelacionController`, `CategoryController` | **ELIMINAR** | — |
 | — | **NUEVO**: `LoteController`, `MovimientoController`, `ListaComprasController`, `HistorialController`, `UsuarioController` (el dueño crea encargados), `InicioController` | |
 
@@ -118,7 +118,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `Products.tsx` | **ADAPTAR → `Stock.tsx`** | Se conserva el armazón (tabla + buscador + estado de carga + modal). Cambian columnas (Insumo · Hay · Mínimo · Nivel · Estado), se quitan paginación y pestañas, y los dos botones pasan a ser "+ Compré" / "− Usé". |
 | `Alerts.tsx` | **ADAPTAR** | De lista de alertas de stock a tarjetas con acción en un toque ("Ya la usé" / "Se malogró" / "Agregar a compras", que solo navega) + panel "Cómo te avisamos". |
 | `Sales.tsx`, `Gastos.tsx`, `Proyectos.tsx`, `ProyectoDetail.tsx`, `Tables.tsx`, `TableDetail.tsx`, `ReglasRelacion.tsx`, `Categories.tsx` | **ELIMINAR** | — |
-| — | **NUEVO**: `Semana.tsx`, `RegistrarCompra.tsx` (la pantalla de 3 toques), `ListaCompras.tsx`, `InsumoDetalle.tsx` (editar + historial), `Historial.tsx` (vista general del dueño), `Usuarios.tsx` | |
+| — | **NUEVO**: `Compras.tsx` (lista de compras + Cuánto te dura + Qué compras de más + Lo que se botó), `RegistrarCompra.tsx` (la pantalla de 3 toques), `InsumoDetalle.tsx` (editar + historial), `Historial.tsx` (vista general del dueño), `Usuarios.tsx` | |
 
 ### 1.7 Frontend — hooks
 
@@ -126,7 +126,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 |---|---|---|
 | `useProducts.ts` | **ADAPTAR → `useStock.ts`** | El patrón (estado + `fetch` + `useMemo` para filtrar/ordenar + `toast` en guardar/borrar + `window.confirm`) es bueno y se replica. Se quitan paginación y pestañas `low`/`out`; se filtra por buscador contra nombre **y código** (`#0042`, E7 #2). |
 | `useAlerts.ts` | **ADAPTAR** | Se agregan las acciones de resolución. |
-| `useDashboard.ts` | **ELIMINAR → `useSemana.ts`** | Reescritura. |
+| `useDashboard.ts` | **ELIMINAR → `useResumenCompras.ts`** | Reescritura. |
 | `useCategories.ts`, `useSales.ts`, `useGastos.ts`, `useProyectos.ts`, `useTables.ts`, `useTableDetail.ts`, `useReglasRelacion.ts` | **ELIMINAR** | — |
 | — | **NUEVO**: `useInicio`, `useLotes`, `useRegistrarCompra`, `useListaCompras`, `useHistorial` | |
 
@@ -138,8 +138,8 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `contexts/AuthContext.tsx` | **CONSERVAR** | `parseJwt`, persistencia en `localStorage`, `login`/`register`/`logout`. Sirve tal cual. |
 | `components/layout/PrivateRoute.tsx` | **CONSERVAR** | — |
 | `components/layout/Layout.tsx` | **ADAPTAR** | Hoy es `flex` fijo con sidebar. Traza necesita **sidebar en escritorio y barra inferior en celular** (`producto.md` §Navegación, regla 4). Es el cambio de layout más importante. |
-| `components/layout/Sidebar.tsx` | **ADAPTAR** | De 8 ítems a 4 (Inicio · Stock · Alertas · Semana). Marca y paleta nuevas (§2.10). |
-| `components/ui/StatCard.tsx` | **ADAPTAR** | Es exactamente la tarjeta de los 3 contadores de Inicio y de Semana. Se le agrega variante de color semántico (rojo/ámbar/verde). |
+| `components/layout/Sidebar.tsx` | **ADAPTAR** | De 8 ítems a 4 (Inicio · Stock · Alertas · Compras). Marca y paleta nuevas (§2.10). |
+| `components/ui/StatCard.tsx` | **ADAPTAR** | Es exactamente la tarjeta de los 3 contadores de Inicio y del bloque "Lo que se botó". Se le agrega variante de color semántico (rojo/ámbar/verde). |
 | `components/ui/Badge.tsx` (`StockBadge`) | **ADAPTAR** | La forma sirve; cambian los 3 estados y los textos ("Bien", "Queda poco", "Stock bajo"). Mantener **color + palabra** siempre (regla 2). |
 | `components/ui/EmptyState.tsx`, `LoadingSpinner.tsx`, `PageHeader.tsx`, `Skeleton.tsx` | **CONSERVAR** | Genéricos y útiles. `PageHeader` con `description` encaja con la ayuda en una línea por sección (E7 #4). |
 | `components/ui/Pagination.tsx` | **ELIMINAR** | Un restaurante pequeño maneja decenas de insumos, no cientos. Paginar es complejidad gratuita. |
@@ -150,7 +150,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `api/products.ts`, `api/alerts.ts`, `api/alertasConfig.ts` | **ADAPTAR** | Mismo patrón, rutas nuevas. |
 | `api/sales.ts`, `dashboard.ts`, `categories.ts`, `gastos.ts`, `plantillas.ts`, `proyecto.ts`, `reglasRelacion.ts`, `tables.ts` | **ELIMINAR** | — |
 | `types/index.ts` | **ADAPTAR** | Se conservan `AuthUser` y la forma de `Alert`; el resto se reescribe. |
-| `package.json` | **CONSERVAR** | React 19, TS, Vite, Tailwind v4, Router 7, zustand, react-hook-form + zod, axios, lucide-react, react-hot-toast, recharts. Coincide con `CLAUDE.md`. **Recharts queda a prueba**: si Semana se resuelve con 3 tarjetas sin gráfico, se desinstala. |
+| `package.json` | **CONSERVAR** | React 19, TS, Vite, Tailwind v4, Router 7, zustand, react-hook-form + zod, axios, lucide-react, react-hot-toast, recharts. Coincide con `CLAUDE.md`. **Recharts queda a prueba**: si Compras se resuelve con listas y tarjetas sin gráfico, se desinstala. |
 | `vercel.json`, `vite.config.ts`, `eslint.config.js`, `tsconfig*.json` | **CONSERVAR** | — |
 
 ---
@@ -193,7 +193,7 @@ Heredado. `id`, `username`, `email`, `passwordHash`, `firstName`, `lastName`, `r
 | `nombre` | String | "Salsa de ají". No único: dos insumos pueden llamarse parecido (`CLAUDE.md`). |
 | `unidad` | Unidad | — |
 | `minimo` | BigDecimal(12,3) | Lo define el dueño. ≥ 0. |
-| `costoUnitarioReferencia` | BigDecimal(10,2) | **Obligatorio, > 0** (D16). Es la red de seguridad del dinero de Semana: si el lote no trae `costoTotal`, se valoriza con este. |
+| `costoUnitarioReferencia` | BigDecimal(10,2) | **Obligatorio, > 0** (D16). Es la red de seguridad de las cifras en soles de Compras ("Lo que se botó", gasto): si el lote no trae `costoTotal`, se valoriza con este. |
 | `activo` | boolean | Baja lógica: borrar en duro rompería el historial y las métricas. |
 | `empresa` | FK | obligatoria |
 | `createdAt` / `updatedAt` | — | — |
@@ -213,7 +213,7 @@ stockActual(insumo) = Σ lote.cantidadRestante
 
 Un lote `VIGENTE` es uno con `cantidadRestante > 0` que no fue marcado `MERMADO` ni pasó a `VENCIDO`.
 
-**El stock no incluye lo vencido (D2).** Un lote vencido deja de sumar al stock el día después de su `fechaVencimiento` (lo marca el proceso diario). Razón: si siguiera sumando, el restaurante creería tener pollo que en realidad hay que botar, y eso es exactamente el error que Traza promete evitar. El lote vencido no desaparece: queda visible en Alertas y cuenta como pérdida en Semana hasta que lo resuelvan.
+**El stock no incluye lo vencido (D2).** Un lote vencido deja de sumar al stock el día después de su `fechaVencimiento` (lo marca el proceso diario). Razón: si siguiera sumando, el restaurante creería tener pollo que en realidad hay que botar, y eso es exactamente el error que Traza promete evitar. El lote vencido no desaparece: queda visible en Alertas y cuenta como pérdida en "Lo que se botó" (D25).
 
 **Estado de stock (los 3 colores de la tabla Stock)**
 
@@ -258,7 +258,7 @@ Eso cuadra con el prototipo: en Inicio el contador (que el prototipo rotula "Sto
 
 Derivado: `diasParaVencer = DAYS(hoy, fechaVencimiento)`; `null` si no vence.
 
-`costoUnitario(lote) = costoTotal / cantidadInicial`, y si `costoTotal` es nulo se cae a `insumo.costoUnitarioReferencia`. Es la base del dinero de Semana.
+`costoUnitario(lote) = costoTotal / cantidadInicial`, y si `costoTotal` es nulo se cae a `insumo.costoUnitarioReferencia`. Es la base de las cifras en soles de Compras.
 
 **Etiquetas de tiempo y color** (prototipo, pantalla Inicio):
 
@@ -283,7 +283,7 @@ Derivado: `diasParaVencer = DAYS(hoy, fechaVencimiento)`; `null` si no vence.
 | `cantidad` | BigDecimal(12,3) | siempre positiva; el signo lo da el tipo |
 | `valorizado` | BigDecimal(10,2) | `cantidad × costoUnitario(lote)` congelado en el momento |
 | `usuario` | FK | quién lo hizo |
-| `alertaOrigen` | FK → Alerta, nullable | si el movimiento nació de tocar un botón de una alerta. Sirve para trazabilidad y para cerrar la alerta correcta. **No condiciona las métricas de Semana** (D3): esas miran si el lote tenía alerta activa en ese instante, no desde qué pantalla se registró el uso. |
+| `alertaOrigen` | FK → Alerta, nullable | si el movimiento nació de tocar un botón de una alerta. Sirve para trazabilidad y para cerrar la alerta correcta. No interviene en ningún cálculo de Compras. |
 | `fecha` | LocalDateTime | America/Lima |
 | `nota` | String(200) | opcional |
 
@@ -315,13 +315,13 @@ La `MERMA` ("Se malogró") es siempre sobre **un lote concreto**, nunca FEFO: el
 
 Reglas (reusando el patrón de `StockAlertListener`):
 - **Anti-duplicado**: no se crea una alerta del mismo tipo para el mismo lote/insumo si ya hay una `ACTIVA`.
-- **Auto-resolución**: si el insumo vuelve a estar ≥ mínimo, sus alertas `STOCK_BAJO` activas pasan a `RESUELTA_REPUESTA` (esto es lo que cuenta un "quiebre evitado").
+- **Auto-resolución**: si el insumo vuelve a estar ≥ mínimo, sus alertas `STOCK_BAJO` activas pasan a `RESUELTA_REPUESTA`.
 - **Generación (D18)**: tres disparos, no uno.
   1. Job `@Scheduled` **a las 00:05 de `America/Lima`**, para que al abrir la app en la mañana las etiquetas ya digan "Vence hoy" y no "Vence mañana".
   2. **Al arrancar la aplicación**, para cubrir el caso de que estuviera apagada a las 00:05 (en Railway pasa: la instancia se reinicia o se duerme).
   3. **Al registrar cualquier movimiento**, vía el listener adaptado.
   La hora configurable por el restaurante (7:30 a. m. en el prototipo) es la del **resumen diario**, no la de generación: las alertas ya existen cuando llega el resumen. Son dos cosas distintas y conviene no mezclarlas en el mismo campo.
-- **Cierre automático al agotar el lote (D15)**: si un lote con alerta `VENCE_PRONTO` activa llega a `cantidadRestante = 0` **por cualquier vía** — FEFO desde `/movimientos/uso`, `uso-lote` desde Stock, o un `AJUSTE_SALIDA` por corrección — su alerta se cierra como `RESUELTA_USADA` **en la misma transacción** que el movimiento. Sin esto quedarían alertas fantasma de lotes que ya no existen, y la métrica de "quiebres" y el panel de Alertas mostrarían cosas distintas.
+- **Cierre automático al agotar el lote (D15)**: si un lote con alerta `VENCE_PRONTO` activa llega a `cantidadRestante = 0` **por cualquier vía** — FEFO desde `/movimientos/uso`, `uso-lote` desde Stock, o un `AJUSTE_SALIDA` por corrección — su alerta se cierra como `RESUELTA_USADA` **en la misma transacción** que el movimiento. Sin esto quedarían alertas fantasma de lotes que ya no existen en el panel de Alertas.
 - **Reevaluación al editar la fecha de vencimiento (D21)**: al cambiar `lote.fechaVencimiento` se recalculan sus alertas en la misma transacción —
   - sale de la ventana de aviso → la alerta activa pasa a `DESCARTADA`;
   - entra en la ventana → se crea la alerta (respetando el anti-duplicado);
@@ -344,46 +344,67 @@ Reglas (reusando el patrón de `StockAlertListener`):
 
 Una fila **por campo modificado**, no una por operación: así la vista muestra "Fecha de vencimiento: 30/10 → 30/11" en vez de un JSON. Se escribe desde el servicio, en la misma transacción. Visible por insumo, por lote, y en una vista general accesible al dueño.
 
-### 2.9 Lista de compras y métricas de Semana
+### 2.9 Sección Compras: lista de compras y resumen (D22–D26)
 
-**Lista de compras** (`producto.md` §3b, prototipo pantalla 7)
+La cuarta sección ya no es "Semana" sino **Compras** ("Para tu próxima compra"). No calcula nada contrafactual (lo que "se evitó perder"): solo lo que pasó y qué hacer con eso. Todo en `America/Lima`. Ninguna cifra se inventa: sin datos suficientes, se dice.
+
+**Lista de compras** (`producto.md` §4.1, prototipo pantalla 7) — se muda de Alertas a Compras.
 
 ```
 Entran los insumos activos con  stockActual < minimo
 cantidadSugerida = minimo − stockActual     (en la unidad del insumo)
 ```
 
-"Marcar como comprado" sobre los seleccionados → por cada uno, crea un `Lote` con `cantidad = cantidadSugerida` (editable) y pide fecha de vencimiento con las mismas 4 opciones simples; registra `COMPRA`; cierra la alerta `STOCK_BAJO` como `RESUELTA_REPUESTA`.
+"Marcar como comprado" sobre los seleccionados → por cada uno, crea un `Lote` con `cantidad = cantidadSugerida` (editable) y pide fecha de vencimiento con las mismas 4 opciones simples; registra `COMPRA`; cierra la alerta `STOCK_BAJO` como `RESUELTA_REPUESTA`. Si el insumo tiene `diasCobertura`, se muestra junto al ítem.
 
 "Enviar por WhatsApp": se arma el texto en el **frontend** y se abre `https://wa.me/?text=...`. Sin API, sin backend.
 
-**Semana — ventana rodante de 7 días (D4):** `[hoy − 6 días 00:00, ahora]` en `America/Lima`. En la UI la sección se titula **"Semana"** y lleva debajo la etiqueta **"Últimos 7 días"**, para que nadie la confunda con una semana calendario. Rodante y no lunes–domingo porque así siempre tiene datos, incluido el día de la feria.
+**Cuánto te dura (D23)**
 
-| Métrica | Definición exacta |
+```
+usos            = Σ cantidad de movimientos USO del insumo en [hoy − 27 días, ahora]
+diasObservados  = min(28, días desde el primer movimiento del insumo)     (≥ 1)
+consumoDiario   = usos / diasObservados
+hayDatos        = diasObservados ≥ 7  AND  número de USO en la ventana ≥ 2
+diasCobertura   = floor(stockActual / consumoDiario)                       (si consumoDiario > 0)
+minimoCubreDias = floor(minimo / consumoDiario)
+```
+
+- No cuentan `MERMA`, `AJUSTE_ENTRADA` ni `AJUSTE_SALIDA`: no son consumo.
+- Etiqueta y color de `diasCobertura`: 0 → "Se acaba hoy" (rojo); 1 → "Te alcanza para 1 día" (rojo); 2–3 → ámbar; ≥ 4 → verde. Lista ordenada por `diasCobertura` ascendente; los insumos sin datos van al final con "Aún estamos aprendiendo cuánto usas".
+- `minimoCubreDias` se muestra en pequeño ("Tu mínimo de 20 kg te cubre 5 días") con enlace "Ajustar mínimo" al detalle del insumo.
+
+**Qué estás comprando de más (D24)** — ventana de 30 días.
+
+```
+lotesCerrados    = lotes del insumo que pasaron a AGOTADO, VENCIDO o MERMADO dentro de la ventana
+cantidadPerdida  = Σ (cantidad que tenía el lote al vencer)          para los VENCIDO
+                 + Σ (cantidad de los movimientos MERMA)              de esos lotes
+                   — sin doble conteo (D17): una MERMA sobre un lote ya VENCIDO no suma
+cantidadComprada = Σ cantidadInicial de lotesCerrados
+aparece si       : al menos 1 lote VENCIDO o MERMADO  AND  cantidadPerdida / cantidadComprada ≥ 0.20
+
+vidaUtilPromedio = promedio de (fechaVencimiento − fechaRegistro) en días, de los lotes del insumo con vencimiento
+compraTipica     = promedio de cantidadInicial de los lotes del insumo (últimos 90 días)
+compraSugerida   = floor(consumoDiario × vidaUtilPromedio)            (solo si hayDatos de D23)
+se sugiere si    : compraSugerida > 0  AND  compraSugerida < compraTipica
+```
+
+Mensaje: "Crema de ají: se botaron 2 de los últimos 5 baldes. Lo que usas alcanza para ~3 baldes antes de que venzan: prueba comprando 3." Sin sugerencia válida: "…úsala primero o compra menos". Sin nada que mostrar: "Nada que ajustar: en los últimos 30 días no se botó nada por comprar de más." Los umbrales (30 días, 20 %) van como constantes con nombre, fáciles de ajustar tras los pilotos.
+
+**Lo que se botó (D25)** — ventana rodante de 7 días (D4): `[hoy − 6 días 00:00, ahora]`, comparada con los 7 días anteriores `[hoy − 13 días 00:00, hoy − 7 días 00:00)`.
+
+| Cifra | Definición exacta |
 |---|---|
-| **S/ dinero que se dejó de perder** | `Σ movimiento.valorizado` de los movimientos `USO` dentro de la ventana que cumplen: (a) el lote tenía una alerta `VENCE_PRONTO` **en estado `ACTIVA` en el instante del movimiento**, y (b) `movimiento.fecha.toLocalDate() <= lote.fechaVencimiento` (D14: se compara **día contra día**, no instante contra medianoche, para que usar algo el mismo día que vence cuente como usado a tiempo). **No importa desde dónde se registró el uso** (D3): vale igual si se tocó "Ya la usé" en Alertas, en Inicio o si se registró "− Usé" desde Stock. |
-| **Productos usados a tiempo** | Número de **lotes distintos** que aparecen en los movimientos del punto anterior. |
-| **Quiebres de stock evitados** | Número de alertas `STOCK_BAJO` que dentro de la ventana pasaron de `ACTIVA` a `RESUELTA_REPUESTA` **sin que el insumo llegara a 0** en el intervalo (se comprueba contra los movimientos del insumo entre la creación de la alerta y su resolución). |
-| *Contraste honesto* — **S/ perdido** | `Σ valorizado` de los `MERMA` de la ventana **+** `Σ cantidadRestante × costoUnitario` de los lotes que pasaron a `VENCIDO` dentro de la ventana, **sin doble conteo** (D17): el valor de un lote vencido se cuenta **una sola vez, en el momento de vencer**; una `MERMA` registrada después sobre un lote que ya estaba `VENCIDO` **no vuelve a sumar**. |
-| *Contraste honesto* — **Productos perdidos** | lotes `MERMADO` + lotes `VENCIDO` en la ventana, contando **cada lote una sola vez** aunque haya pasado por los dos estados. |
+| **S/ botado** | `Σ valorizado` de los `MERMA` de la ventana **+** `Σ cantidadRestante × costoUnitario` de los lotes que pasaron a `VENCIDO` dentro de la ventana, **sin doble conteo** (D17): el valor de un lote vencido se cuenta **una sola vez, al vencer**; una `MERMA` posterior sobre un lote que ya estaba `VENCIDO` **no vuelve a sumar**. |
+| **Qué se botó** | lista de lotes `MERMADO` + `VENCIDO` en la ventana (insumo, cantidad, unidad, motivo), **cada lote una sola vez** aunque haya pasado por los dos estados. |
+| **Semana anterior** | la misma `S/ botado` sobre los 7 días anteriores, para la frase "(La semana anterior: S/ 80.)" |
 
-Si no hay datos, se muestra `S/ 0` con la frase "Aún no hay movimientos en los últimos 7 días" — nunca un número inventado (prototipo pantalla 9: "Los números se llenan durante la prueba; no se inventan").
+Sin pérdidas: "No se botó nada en los últimos 7 días". Para que el valor de un lote vencido quede congelado, al pasar a `VENCIDO` se registra su valor (p. ej. en un campo `valorPerdido` del lote o en un `Movimiento` de tipo `MERMA` con `nota = "vencido"`; se decide en F2 y se anota como D28).
 
-**Cómo se comprueba "tenía alerta activa en ese instante" (D3).** No se mira `movimiento.alertaOrigen`, sino la vida de la alerta:
+**Cuánto gastaste en compras (D26, opcional)** — `Σ valorizado` de los `COMPRA` de los últimos 7 días + los 3 insumos con mayor monto. Solo si sobra tiempo en F5.
 
-```
-existe Alerta a  tal que
-    a.lote  = movimiento.lote
-    a.tipo  = VENCE_PRONTO
-    a.createdAt        <= movimiento.fecha
-    (a.fechaResolucion is null  OR  a.fechaResolucion >= movimiento.fecha)
-```
-
-**Una sola marca de tiempo (D14).** Al resolver una alerta y registrar su movimiento, ambos se graban con **el mismo instante**, capturado una vez al entrar al servicio y pasado a las dos escrituras. Nada de dos `LocalDateTime.now()` seguidos: si el segundo cae unos milisegundos después del primero, `fechaResolucion < movimiento.fecha` y la condición de arriba falla por un margen invisible, dejando fuera del cálculo justo los usos que sí venían de una alerta. Es el tipo de error que no se nota hasta que el número de la feria sale más bajo de lo que debería.
-
-Por eso `Alerta` necesita `createdAt` y `fechaResolucion` fiables: son datos de cálculo, no solo de auditoría. Y como el `USO` por FEFO puede repartirse entre varios lotes, **cada movimiento se evalúa por separado**: en un mismo uso puede haber un lote que sí tenía alerta (suma) y otro que no (no suma).
-
-Efecto práctico de D3: el dueño que trabaja desde la pantalla Stock, sin pasar nunca por Alertas, igual ve sus números subir. Eso hace la métrica más representativa de lo que realmente se evitó perder, al costo de atribuirle a Traza usos que quizá el restaurante habría hecho igual. Al presentarla conviene decirlo así: *"lotes que estaban avisados como por vencer y se usaron antes de vencer"*, que es exactamente lo que mide.
+**Roles (D27):** el encargado recibe el resumen **sin** los campos en soles (`botado.total`, `botado.semanaAnterior`, `gasto` llegan `null`); el filtrado se hace en el backend, no solo en la UI.
 
 ### 2.10 Relaciones y paleta
 
@@ -457,7 +478,7 @@ Base `/api/v1`. Todo requiere JWT salvo `/auth/**`. Todo filtra por `usuario.emp
 
 Errores: `400` validación, `409 InsufficientStock` ("Solo quedan 8 kg de Pollo"), `404` no encontrado o de otra empresa, `403` rol insuficiente.
 
-### Alertas, lista de compras, Semana, configuración, historial
+### Alertas, Compras, configuración, historial
 
 | Método | Ruta | Request / Response | Rol |
 |---|---|---|---|
@@ -466,13 +487,13 @@ Errores: `400` validación, `409 InsufficientStock` ("Solo quedan 8 kg de Pollo"
 | POST | `/alertas/{id}/malograda` | `{cantidad?}` → `200` — "Se malogró" | D, E |
 | PATCH | `/alertas/{id}/leida` | `200` | D, E |
 | DELETE | `/alertas/{id}` | `204` — descartar | D, E |
-| GET | `/lista-compras` | `200 [{insumoId, codigo, nombre, unidad, hay, minimo, comprar}]` — la lista se **deriva** de `stock < minimo`, no se marca insumo por insumo (D20) | D, E |
-| POST | `/lista-compras/comprado` | `{items:[{insumoId, cantidad, fechaVencimiento?, costoTotal?}]}` → `201 {lotesCreados:[...]}` | D, E |
-| GET | `/semana` | `200 {desde, hasta, dineroNoPerdido, productosUsadosATiempo, quiebresEvitados, dineroPerdido, productosPerdidos, hayDatos}` | D |
+| GET | `/compras/lista` | `200 [{insumoId, codigo, nombre, unidad, hay, minimo, comprar}]` — la lista se **deriva** de `stock < minimo`, no se marca insumo por insumo (D20) | D, E |
+| POST | `/compras/lista/comprado` | `{items:[{insumoId, cantidad, fechaVencimiento?, costoTotal?}]}` → `201 {lotesCreados:[...]}` | D, E |
+| GET | `/compras/resumen` | `200 {cobertura:[{insumoId, codigo, nombre, unidad, stock, consumoDiario, diasCobertura, minimoCubreDias, hayDatos}], compraDeMas:[{insumoId, codigo, nombre, unidad, lotesPerdidos, lotesCerrados, cantidadPerdida, compraTipica, compraSugerida?}], botado:{desde, hasta, total?, semanaAnterior?, items:[{loteId, codigo, insumoNombre, cantidad, unidad, motivo}]}, gasto?:{total, top:[...]}}` — campos en S/ en `null` para el encargado (D27) | D, E |
 | GET / PUT | `/configuracion-alertas` | `{avisoEnApp, horaResumenDiario, correoResumen, umbralStockBajo, umbralQuedaPoco, diasAvisoVencimiento}` | D |
 | GET | `/historial` | `?tipoEntidad=&entidadId=&desde=&hasta=` → `200 [{fecha, usuario, tipoEntidad, entidadCodigo, tipoCambio, campo, valorAnterior, valorNuevo}]` | D |
 
-**D7**: `/semana` y `/historial` general son **solo para el dueño**. Un encargado ve el historial del insumo o lote que abre (necesita ver que corrigió bien una fecha), pero no la vista general ni ninguna cifra de dinero. En el frontend eso significa que la barra de navegación del encargado tiene 3 destinos, no 4.
+**D7 / D27**: `/historial` general es **solo para el dueño**; un encargado ve el historial del insumo o lote que abre (necesita ver que corrigió bien una fecha). `/compras/*` lo ven ambos, pero el encargado recibe el resumen **sin montos en soles**. La barra tiene 4 destinos para los dos roles.
 
 ---
 
@@ -487,13 +508,12 @@ Errores: `400` validación, `409 InsufficientStock` ("Solo quedan 8 kg de Pollo"
 | `/stock/nuevo` | **Registrar compra (3 toques)** | nada directamente; patrón de formulario de `ProductModal` | 3 columnas de botones grandes (`SelectorGrande`), resumen en una línea, `Guardar` |
 | `/stock/:id` | **Detalle de insumo** | `PageHeader`, `InsumoModal` (ex `ProductModal`) | lista de lotes editables (E7 #1) + historial del insumo (E7 #3) |
 | `/alertas` | **Alertas** | armazón de `Alerts.tsx`, `useAlerts`, `AlertasConfigPanel` | `TarjetaAlerta` con acción en un toque |
-| `/alertas/compras` | **Lista de compras** | `EmptyState`, `LoadingSpinner` | `ItemCompra` con checkbox, "Marcar como comprado", "Enviar por WhatsApp" |
-| `/semana` | **Semana** (solo dueño) | `StatCard` ×3 | subtítulo "Últimos 7 días", bloque de contraste (perdido) y pregunta guía |
+| `/compras` | **Compras** — "Para tu próxima compra" | `EmptyState`, `LoadingSpinner`, `StatCard` | 4.1 `ItemCompra` con checkbox, "Marcar como comprado", "Enviar por WhatsApp"; 4.2 `FilaCobertura` (días que te dura + "Ajustar mínimo"); 4.3 `TarjetaSobrecompra`; 4.4 bloque "Lo que se botó" (S/ solo dueño) |
 | `/historial` | **Historial** (solo dueño) | armazón de tabla de `Products.tsx` | filtros por entidad y fecha |
 | `/usuarios` | **Usuarios** (solo dueño) | patrón tabla + modal | — |
 | `*` | NotFound | `NotFound.tsx` | — |
 
-Navegación: `Layout` con `Sidebar` en ≥ `md` y `BarraInferior` en `< md`. Cuatro destinos para el dueño: Inicio · Stock · Alertas · Semana. **Para el encargado son tres** (sin Semana, D7), y `/semana` y `/historial` le responden 403 si los pide a mano. "Lista de compras" cuelga de Alertas; "Historial" y "Usuarios" del menú del usuario, no de la barra principal — así la barra queda en 4 como manda `producto.md`.
+Navegación: `Layout` con `Sidebar` en ≥ `md` y `BarraInferior` en `< md`. Cuatro destinos para ambos roles: Inicio · Stock · Alertas · Compras (D22, D27). `/historial` general y `/usuarios` responden 403 al encargado si los pide a mano. "Agregar a compras" en Alertas navega a `/compras`; "Historial" y "Usuarios" cuelgan del menú del usuario, no de la barra principal — así la barra queda en 4 como manda `producto.md`.
 
 Cada pantalla abre con una línea de ayuda en el `PageHeader` (E7 #4) y, donde hay colores, una leyenda descartable.
 
@@ -546,9 +566,9 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] `FechasUtil`: `America/Lima`, `diasParaVencer`, etiqueta de tiempo (§2.6)
 - [ ] `MovimientoService` con FEFO, merma y `InsufficientStockException`
 - [ ] `HistorialService`: registra un `CambioRegistro` por campo modificado
-- [ ] `ListaComprasService` y `SemanaService` con las definiciones de §2.9
-- [ ] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, las 3 métricas de Semana (incluido el caso sin datos)
-- [ ] Pruebas específicas de D3 y D4: uso registrado desde Stock sobre un lote con alerta activa **sí** suma; uso de un lote sin alerta **no** suma; uso después de la fecha de vencimiento **no** suma; un `USO` por FEFO que toca dos lotes, uno con alerta y otro sin, suma solo el primero; un movimiento de hace 8 días queda fuera de la ventana y uno de hace 6 días queda dentro
+- [ ] `ListaComprasService` y `ResumenComprasService` con las definiciones de §2.9 (D23–D25; D26 queda para F5). Decidir y anotar como D28 cómo se congela el valor de un lote al vencer
+- [ ] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, y los cálculos de Compras (incluidos los casos sin datos)
+- [ ] Pruebas específicas de Compras: **D23** consumo diario ignora `MERMA` y ajustes, "aprendiendo" con < 7 días o < 2 usos, `diasCobertura` en 0/1/3/4 y con stock 0; **D24** insumo con 2 de 5 lotes perdidos aparece y uno con 10 % no, la sugerencia solo sale si es menor a la compra típica, sin consumo no hay sugerencia; **D25/D17** lote vencido y luego mermado cuenta una vez, ventana de 7 días (movimiento de hace 6 días dentro, de hace 8 fuera) y comparación con los 7 anteriores; **D27** el encargado recibe los montos en `null`. Siguen las pruebas de D15 y D21 (consistencia de alertas)
 - [ ] **Pruebas de D14 (marca de tiempo única):** resolver una alerta y su movimiento graba el **mismo** `LocalDateTime` en los dos; un uso registrado **el mismo día** que vence el lote (a cualquier hora, incluidas las 23:59) **sí** cuenta como usado a tiempo; uno del día siguiente no
 - [ ] **Pruebas de D15 (cierre automático):** un lote con alerta `VENCE_PRONTO` activa que llega a 0 por FEFO, por `uso-lote` y por `AJUSTE_SALIDA` deja la alerta en `RESUELTA_USADA` en los tres casos, y no queda ninguna alerta activa apuntando a un lote agotado
 - [ ] **Pruebas de D17 (sin doble conteo):** un lote que vence y luego se marca como merma suma su valor **una sola vez** a "S/ perdido" y cuenta como **un** producto perdido
@@ -568,7 +588,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] `Role` → `DUENO`/`ENCARGADO` y `@PreAuthorize` en todos los controladores
 - [ ] `InsumoController`, `LoteController`, `MovimientoController`
 - [ ] `AlertaController` con las acciones de un toque y `alertaOrigen` en el movimiento
-- [ ] `ListaComprasController`, `SemanaController`, `InicioController`
+- [ ] `ComprasController` (lista + resumen), `InicioController`
 - [ ] `ConfiguracionAlertaController`, `HistorialController`, `UsuarioController`
 - [ ] Generación de alertas (D18): `@Scheduled` a las **00:05 `America/Lima`** + **al arrancar la app** + al registrar movimientos (listener adaptado). La hora configurable del restaurante es solo la del resumen diario
 - [ ] Auto-resolución de `STOCK_BAJO` al reponer; cierre `RESUELTA_USADA` al agotar un lote avisado (D15); `EXPIRADA` + lote `VENCIDO` al pasar la fecha; reevaluación de alertas al editar la fecha de un lote (D21)
@@ -578,7 +598,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Terminado cuando:** `./mvnw test` verde, todos los endpoints de §3 responden, ninguno filtra datos de otra empresa y un encargado recibe 403 en los endpoints de dueño.
 
-**Cómo probarlo:** recorrer el flujo completo por Postman — registrar restaurante → crear insumo → crear lote que vence mañana → forzar el proceso de alertas → ver la alerta → POST `/alertas/{id}/usada` → comprobar que el stock bajó, la alerta quedó `RESUELTA_USADA` y `/semana` subió.
+**Cómo probarlo:** recorrer el flujo completo por Postman — registrar restaurante → crear insumo → crear lote que vence mañana → forzar el proceso de alertas → ver la alerta → POST `/alertas/{id}/usada` → comprobar que el stock bajó y la alerta quedó `RESUELTA_USADA`; registrar una merma y comprobar que aparece en `/compras/resumen` → `botado`, y que con token de encargado los montos vienen en `null`.
 
 ---
 
@@ -588,7 +608,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 - [ ] Paleta y tipografía del prototipo en `index.css` (tokens Tailwind v4)
 - [ ] `Layout` responsive: sidebar en escritorio, barra inferior en celular
-- [ ] `types/index.ts` reescrito; `api/insumos.ts`, `lotes.ts`, `movimientos.ts`, `alertas.ts`, `inicio.ts`, `semana.ts`
+- [ ] `types/index.ts` reescrito; `api/insumos.ts`, `lotes.ts`, `movimientos.ts`, `alertas.ts`, `inicio.ts`, `compras.ts`
 - [ ] `StatCard` con variantes semánticas; `EstadoBadge` con color **y** palabra; `BarraNivel`
 - [ ] **Inicio**: 3 contadores — "Vencen esta semana", **"Por comprar"** (D13) y "Todo bien" — + lista "Vence primero" + "Ya la usé" en un toque
 - [ ] **Stock**: tabla Insumo · Hay · Mínimo · Nivel · Estado, buscador por nombre y código, "+ Compré" / "− Usé"
@@ -600,20 +620,19 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 ---
 
-### F4b · Registrar compra, Alertas, Lista de compras y Semana (semana 5)
+### F4b · Registrar compra, Alertas y Compras (semana 5)
 
 **Objetivo:** cerrar el ciclo completo de uso.
 
 - [ ] **Registrar compra en 3 toques**: 3 columnas (`/insumos/frecuentes`, cantidades frecuentes, 4 opciones de vencimiento), resumen en una línea, Guardar; "Otro…" crea el insumo sobre la marcha
 - [ ] **− Usé**: el mismo patrón, sin la columna de vencimiento
-- [ ] **Alertas**: tarjetas de vencimiento ("Ya la usé" / "Se malogró") y de stock bajo ("Agregar a compras", que **solo navega** a `/alertas/compras` — D20) + panel "Cómo te avisamos"
-- [ ] **Lista de compras**: checkboxes, cantidad sugerida, "Marcar como comprado" (con fecha de vencimiento), "Enviar por WhatsApp" vía `wa.me`
-- [ ] **Semana** (solo dueño): 3 contadores con subtítulo "Últimos 7 días" + bloque de contraste (perdido) + pregunta guía; "aún no hay datos" cuando corresponde
+- [ ] **Alertas**: tarjetas de vencimiento ("Ya la usé" / "Se malogró") y de stock bajo ("Agregar a compras", que **solo navega** a `/compras` — D20, D22) + panel "Cómo te avisamos"
+- [ ] **Compras** (`/compras`, ambos roles): 4.1 lista de compras (checkboxes, cantidad sugerida, días que te dura, "Marcar como comprado" con fecha de vencimiento, "Enviar por WhatsApp" vía `wa.me`); 4.2 Cuánto te dura (+ "Ajustar mínimo"); 4.3 Qué estás comprando de más; 4.4 Lo que se botó (S/ solo dueño, comparación con la semana anterior); cada bloque con su línea de ayuda y su mensaje de "sin datos"
 - [ ] **Detalle de insumo**: editar insumo, editar lotes (cantidad y fecha — E7 #1) e historial del insumo (E7 #3)
 
-**Terminado cuando:** se puede registrar una compra en 3 toques sin teclear, resolver una alerta desde Alertas, enviar la lista por WhatsApp y ver los 3 números de Semana cambiar tras resolver una alerta de vencimiento.
+**Terminado cuando:** se puede registrar una compra en 3 toques sin teclear, resolver una alerta desde Alertas, enviar la lista por WhatsApp, y ver en Compras cómo una merma aparece en "Lo que se botó" y cómo un uso cambia los días que te dura.
 
-**Cómo probarlo:** recorrido completo en el navegador partiendo de base vacía: crear restaurante → registrar 3 compras → registrar un uso → esperar/forzar alertas → resolver una → mirar Semana. Contar los toques de la compra: deben ser 3 + Guardar.
+**Cómo probarlo:** recorrido completo en el navegador partiendo de base vacía: crear restaurante → registrar 3 compras → registrar un uso → esperar/forzar alertas → resolver una → marcar otra como "Se malogró" → mirar Compras (con dueño y con encargado). Contar los toques de la compra: deben ser 3 + Guardar.
 
 ---
 
@@ -626,7 +645,8 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] **E7 #3 — historial:** pestaña por insumo/lote y vista general `/historial` para el dueño, con qué cambió, de qué a qué, quién y cuándo
 - [ ] **E7 #4 — señalización:** una línea de ayuda por sección, leyenda de colores descartable (recordada en `localStorage`), textos en español peruano revisados uno por uno
 - [ ] `/usuarios`: el dueño crea encargados
-- [ ] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo)
+- [ ] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo), con ~4 semanas de usos, un insumo con pérdidas repetidas (para "Qué estás comprando de más") y pérdidas en los últimos 7 días y en los 7 anteriores, todo relativo a la fecha de ejecución
+- [ ] Si sobra tiempo: "Cuánto gastaste en compras" (D26)
 - [ ] Revisión de accesibilidad mínima: contraste, tamaño de toque ≥ 44 px, nunca solo color
 
 **Terminado cuando:** los 4 ajustes de E7 se pueden demostrar en vivo uno por uno, y alguien que nunca vio la app entiende cada sección sin explicación.
@@ -644,7 +664,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] Cuenta de demo cargada en producción y probada **desde un celular real**
 - [ ] `docs/decisiones.md` y este plan al día
 
-**Terminado cuando:** la URL pública funciona desde un celular con datos móviles, el ciclo completo (compra → alerta → "Ya la usé" → Semana) corre en producción, y el `.env` no está en git.
+**Terminado cuando:** la URL pública funciona desde un celular con datos móviles, el ciclo completo (compra → alerta → "Ya la usé" / "Se malogró" → Compras) corre en producción, y el `.env` no está en git.
 
 **Cómo probarlo:** abrir la URL en un celular ajeno, crear un restaurante nuevo y hacer el recorrido completo cronometrando la compra.
 
@@ -661,7 +681,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 >
 > Si **sobra** tiempo, el orden para gastarlo es: importador de CSV/Excel (D8, el gancho más fuerte para la feria porque varios entrevistados ya usan Excel) → resumen diario por correo (D9) → pulido visual.
 >
-> Si hay que **recortar**, el orden de sacrificio es: `/usuarios` (un solo usuario por restaurante en la demo) → vista general de historial (dejar solo el historial por insumo) → contraste de pérdidas en Semana. **Nunca** se sacrifican: las alertas de vencimiento, la pantalla de 3 toques, ni los 4 puntos de E7.
+> Si hay que **recortar**, el orden de sacrificio es: `/usuarios` (un solo usuario por restaurante en la demo) → vista general de historial (dejar solo el historial por insumo) → "Qué estás comprando de más" (D24; dejar "Cuánto te dura" y "Lo que se botó"). **Nunca** se sacrifican: las alertas de vencimiento, la pantalla de 3 toques, ni los 4 puntos de E7.
 
 ---
 
@@ -675,10 +695,10 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 | 2 | `server.error.include-stacktrace=always` en EasyMype filtra la estructura interna en cada error. | Quitarlo en F1. |
 | 3 | **El stock derivado es el cambio más caro.** En EasyMype es una columna; en Traza es una suma sobre lotes. Si se calcula ingenuamente en cada fila de la tabla Stock, son N+1 consultas. | Una sola consulta agregada (`GROUP BY insumo_id`) en `InsumoRepository`. Si rinde mal, columna `stockCache` recalculada en cada movimiento — pero solo si se mide el problema. |
 | 4 | **6 semanas, una persona.** Es el riesgo principal. | Fases cortas con commit al final de cada una, y el orden de sacrificio ya escrito arriba. |
-| 5 | Métricas de Semana en cero el día de la feria si la demo arranca vacía. | Datos de demo que ya incluyen alertas resueltas dentro de la ventana de 7 días. |
+| 5 | La sección Compras vacía el día de la feria ("aprendiendo cuánto usas" en todo) si la demo arranca sin historia. | Datos de demo con ~4 semanas de usos y pérdidas, generados relativos a la fecha de ejecución (F5). |
 | 6 | Confusión entre "bajo el mínimo" y "Stock bajo (rojo)" (§2.5, D1): son dos cosas distintas y es fácil equivocarse al implementar. | Dos métodos con nombres distintos (`estaBajoElMinimo()` / `calcularEstado()`), probados por separado. |
-| 7 | **D3 exige saber si una alerta estaba viva en un instante pasado.** Si `fechaResolucion` no se graba bien, o si una alerta se borra en duro, la métrica de dinero queda mal en silencio — y es la cifra que se enseña en la feria. | `fechaResolucion` se escribe siempre en el servicio, nunca desde un listener asíncrono, y comparte **una sola marca de tiempo** con el movimiento que la resuelve (D14). Las alertas se descartan con estado `DESCARTADA`, nunca con `DELETE` real (D21 lo usa al reevaluar fechas). Probado en F2. |
-| 8 | La ventana rodante de 7 días (D4) hace que las cifras **bajen solas** con el paso de los días si no hay actividad nueva. En la feria puede parecer un error. | Los datos de demo se generan **relativos a la fecha de ejecución**, no con fechas fijas, para que la ventana siempre los contenga. |
+| 7 | Promedios engañosos en "Cuánto te dura" y "Qué estás comprando de más" con poca historia (un insumo nuevo con un solo uso grande parecería consumirse rapidísimo). | Umbral mínimo de datos (D23: ≥ 7 días y ≥ 2 usos) y mensaje explícito "Aún estamos aprendiendo cuánto usas"; umbrales de D24 como constantes con nombre para ajustarlos tras los pilotos. `fechaResolucion` y la marca de tiempo única (D14) siguen importando para la consistencia del panel de Alertas (D15, D21). |
+| 8 | La ventana rodante de 7 días de "Lo que se botó" (D4, D25) hace que las cifras **bajen solas** con el paso de los días si no hay actividad nueva. En la feria puede parecer un error. | Los datos de demo se generan **relativos a la fecha de ejecución**, no con fechas fijas, para que la ventana siempre los contenga. |
 | 9 | El frontend de EasyMype no tiene ninguna prueba y el backend no tiene pruebas de integración de la lógica nueva. | El peso de las pruebas va en el backend (F2 y F3), que es donde está la lógica. El frontend se prueba a mano con el recorrido guion. |
 | 10 | `ddl-auto=update` en producción puede dejar la base en un estado raro tras un cambio de modelo. | Mantener `update` durante el desarrollo y decidir en F6 (única decisión técnica abierta, ver abajo). |
 
