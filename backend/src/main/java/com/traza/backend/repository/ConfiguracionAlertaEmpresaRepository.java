@@ -2,14 +2,14 @@ package com.traza.backend.repository;
 
 import com.traza.backend.entity.ConfiguracionAlertaEmpresa;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
-public interface ConfiguracionAlertaEmpresaRepository extends JpaRepository<ConfiguracionAlertaEmpresa, Long> {
-    List<ConfiguracionAlertaEmpresa> findByEmpresaIdAndRecibeAlertasTrue(Long empresaId);
+@Repository
+public interface ConfiguracionAlertaEmpresaRepository
+        extends JpaRepository<ConfiguracionAlertaEmpresa, Long> {
 
-    List<ConfiguracionAlertaEmpresa> findByEmpresaId(Long empresaId);
-
-    Optional<ConfiguracionAlertaEmpresa> findByIdAndEmpresaId(Long id, Long empresaId);
+    /** Una sola fila por empresa. */
+    Optional<ConfiguracionAlertaEmpresa> findByEmpresaId(Long empresaId);
 }

@@ -3,10 +3,12 @@ package com.traza.backend.service;
 import com.traza.backend.dto.auth.AuthResponseDTO;
 import com.traza.backend.dto.auth.LoginRequestDTO;
 import com.traza.backend.dto.auth.RegisterRequestDTO;
+import com.traza.backend.entity.ConfiguracionAlertaEmpresa;
 import com.traza.backend.entity.Empresa;
 import com.traza.backend.entity.Role;
 import com.traza.backend.entity.Usuario;
 import com.traza.backend.exception.ConflictException;
+import com.traza.backend.repository.ConfiguracionAlertaEmpresaRepository;
 import com.traza.backend.repository.EmpresaRepository;
 import com.traza.backend.repository.UsuarioRepository;
 import com.traza.backend.security.JwtService;
@@ -25,6 +27,7 @@ public class AuthService {
 
     private final UsuarioRepository usuarioRepository;
     private final EmpresaRepository empresaRepository;
+    private final ConfiguracionAlertaEmpresaRepository configuracionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
@@ -44,6 +47,10 @@ public class AuthService {
                 .email(request.getEmail())
                 .build();
         empresa = empresaRepository.save(empresa);
+
+        // Todo restaurante nace con su configuración: de ahí salen los umbrales
+        // de estado de stock (D1) y los días de aviso de vencimiento.
+        configuracionRepository.save(ConfiguracionAlertaEmpresa.porDefecto(empresa));
 
         Usuario usuario = Usuario.builder()
                 .username(request.getUsername())

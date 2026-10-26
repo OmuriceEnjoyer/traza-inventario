@@ -1,0 +1,21 @@
+package com.traza.backend.repository;
+
+import com.traza.backend.entity.CambioRegistro;
+import com.traza.backend.entity.TipoEntidad;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Repository
+public interface CambioRegistroRepository extends JpaRepository<CambioRegistro, Long> {
+
+    List<CambioRegistro> findByEmpresaIdOrderByFechaDesc(Long empresaId);
+
+    List<CambioRegistro> findByEmpresaIdAndTipoEntidadAndEntidadIdOrderByFechaDesc(
+            Long empresaId, TipoEntidad tipoEntidad, Long entidadId);
+
+    List<CambioRegistro> findByEmpresaIdAndFechaBetweenOrderByFechaDesc(
+            Long empresaId, LocalDateTime desde, LocalDateTime hasta);
+}
