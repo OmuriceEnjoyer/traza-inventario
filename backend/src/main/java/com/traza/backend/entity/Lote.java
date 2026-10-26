@@ -130,6 +130,42 @@ public class Lote {
         return estado != EstadoLote.VIGENTE;
     }
 
+    /**
+     * Cierra el lote y, si fue por vencimiento, congela ahí mismo lo que se
+     * perdió (D30).
+     *
+     * <p>Solo el vencimiento deja pérdida en el lote: lo que alguien bota a
+     * mano ya quedó registrado en su movimiento {@code MERMA} con su propio
+     * valorizado, así que anotarlo otra vez aquí sería contarlo dos veces (D17).
+     */
+    public void cerrar(EstadoLote motivo, LocalDateTime ahora) {
+        this.estado = motivo;
+        this.fechaCierre = ahora;
+        if (motivo == EstadoLote.VENCIDO) {
+            this.cantidadPerdida = cantidadRestante;
+            this.valorPerdido = valorizar(cantidadRestante);
+            this.cantidadRestante = BigDecimal.ZERO.setScale(3, RoundingMode.HALF_UP);
+        } else {
+            this.cantidadPerdida = BigDecimal.ZERO.setScale(3, RoundingMode.HALF_UP);
+            this.valorPerdido = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+    }
+
+    /**
+     * Deshace el cierre y devuelve la cantidad al stock (D21): el lote figuraba
+     * vencido por una fecha mal tecleada. Los movimientos de merma anteriores
+     * no se tocan, porque esas pérdidas sí ocurrieron.
+     */
+    public void reabrir() {
+        if (cantidadPerdida != null && cantidadPerdida.signum() > 0) {
+            this.cantidadRestante = cantidadPerdida;
+        }
+        this.estado = EstadoLote.VIGENTE;
+        this.fechaCierre = null;
+        this.cantidadPerdida = null;
+        this.valorPerdido = null;
+    }
+
     @PrePersist
     @PreUpdate
     private void validarConsistenciaEmpresa() {
