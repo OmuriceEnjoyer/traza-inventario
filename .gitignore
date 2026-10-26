@@ -1,0 +1,62 @@
+# ============================================
+# Traza - monorepo (backend + frontend)
+# ============================================
+
+# --- Material de referencia (EasyMype) ---
+# Se queda solo en local: contiene repos git propios,
+# credenciales (.env) y datos de AWS. NUNCA subir.
+Material de Referencia/
+
+# --- Variables de entorno / secretos ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# --- Backend (Spring Boot / Maven) ---
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/HELP.md
+*.class
+
+# --- Frontend (React / Vite) ---
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- IDEs y herramientas ---
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+.junie/
+.claude/settings.local.json
+.settings/
+.project
+.classpath
+.factorypath
+.sts4-cache/
+
+# --- Sistema operativo ---
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# --- Archivos comprimidos / builds sueltos ---
+*.zip
