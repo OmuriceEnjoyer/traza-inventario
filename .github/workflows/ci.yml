@@ -50,3 +50,30 @@ jobs:
           APP_JWT_SECRET: VfFOokxm8uglyPuBN0BPsFU/HGMUXonZtSHXOkXzg0Jx+NN5GUDNwt19c4q1hVEM
           APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
         run: ./mvnw test -B
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout codigo
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: frontend
+        run: npm ci
+
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
