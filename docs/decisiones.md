@@ -2,7 +2,7 @@
 
 Decisiones de producto y técnicas que no estaban cerradas en `docs/producto.md` y que afectan al código. Una línea por decisión, con su motivo. Se citan desde `docs/PLAN.md` como D1, D2, …
 
-Cuando aparezca algo nuevo que `docs/producto.md` no responda: preguntar antes de inventarlo (regla de `CLAUDE.md`) y anotar la respuesta aquí como D22 en adelante, con su fecha.
+Cuando aparezca algo nuevo que `docs/producto.md` no responda: preguntar antes de inventarlo (regla de `CLAUDE.md`) y anotar la respuesta aquí como D30 en adelante, con su fecha.
 
 ---
 
@@ -63,6 +63,17 @@ Decidió: Rafael. Motivo general: la sección Semana del prototipo era "darse un
 | **D27** | **Roles (modifica D7):** el encargado **sí ve la sección Compras** (lista, cuánto te dura, qué compras de más, qué se botó) pero **sin montos en soles** (ni pérdidas en S/ ni gasto). La barra tiene 4 destinos para ambos roles. El historial general sigue siendo solo del dueño. | El encargado de compras es justamente quien más usa esta sección; el dinero sigue siendo del dueño. |
 
 Siguen vigentes y ahora sirven a otras cosas: **D15** (consistencia del panel de Alertas), **D16** (sin costo, "Lo que se botó" y el gasto saldrían en S/ 0), **D17** (sin doble conteo en D25).
+
+---
+
+## 26 de octubre de 2026 — F1 (trasplante)
+
+Decidió: Claude, al implementar la F1; **pendientes de confirmación por Rafael**. Son dos huecos técnicos que el plan no respondía. Ninguna toca el producto.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D28** | **Los secretos locales se leen de `backend/.env`** mediante `spring.config.import=optional:file:./.env[.properties]` en `application.properties`. En producción las mismas claves llegan como variables de entorno y el import no hace nada. | El plan y `CLAUDE.md` mandan que los secretos vivan en `.env`, pero Spring Boot no lee `.env` por su cuenta: sin esto habría que exportar `APP_JWT_SECRET` a mano en cada terminal, y lo previsible es que acabe hardcodeado "un rato" en `application.properties`. El import es `optional:`, así que no estorba en Railway. |
+| **D29** | **Una petición sin token (o con uno vencido) responde `401`, no `403`.** `SecurityConfig` monta un `HttpStatusEntryPoint(UNAUTHORIZED)`; el `403` queda para el caso real de rol insuficiente. | EasyMype devolvía `403` en los dos casos, pero el interceptor de `apiClient` solo devuelve al usuario a `/login` con un `401`: con el token vencido se quedaba viendo errores sin saber por qué. Además es lo que pide el "Cómo probarlo" de la F1 (200 / 401) y lo que necesitará la prueba de roles de la F3. |
 
 ---
 

@@ -529,27 +529,29 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Objetivo:** que `backend/` y `frontend/` existan, compilen, arranquen y no contengan una sola línea de ventas, gastos, proyectos, tablas ni reglas.
 
-- [ ] Copiar `easymype-back` → `backend/` sin `.git`, `target/`, `.idea/`, `.mvn/wrapper/*.jar`
-- [ ] Renombrar el paquete `com.easymype.backend` → `com.traza.backend` (mover carpetas + buscar/reemplazar imports)
-- [ ] `pom.xml`: `artifactId=traza-backend`, `name=Traza`; `spring.application.name=Traza`
-- [ ] Borrar entidades, repos, servicios, controladores, DTOs, mappers y tests de ventas / gastos / proyectos / tablas / celdas / plantillas / reglas / categorías / dashboard (lista completa en §1)
-- [ ] Limpiar las relaciones que quedan colgando en `Empresa` y `Usuario`
-- [ ] **Secretos (obligatorio, D-Resend):** el `application.properties` de Traza se escribe desde cero, no se copia. Ni la clave de Resend ni el JWT secret de EasyMype llegan a `backend/`:
+- [x] Copiar `easymype-back` → `backend/` sin `.git`, `target/`, `.idea/`, `.mvn/wrapper/*.jar`
+- [x] Renombrar el paquete `com.easymype.backend` → `com.traza.backend` (mover carpetas + buscar/reemplazar imports)
+- [x] `pom.xml`: `artifactId=traza-backend`, `name=Traza`; `spring.application.name=Traza`
+- [x] Borrar entidades, repos, servicios, controladores, DTOs, mappers y tests de ventas / gastos / proyectos / tablas / celdas / plantillas / reglas / categorías / dashboard (lista completa en §1)
+- [x] Limpiar las relaciones que quedan colgando en `Empresa` y `Usuario`
+- [x] **Secretos (obligatorio, D-Resend):** el `application.properties` de Traza se escribe desde cero, no se copia. Ni la clave de Resend ni el JWT secret de EasyMype llegan a `backend/`:
   - `app.jwt.secret=${APP_JWT_SECRET}` — **sin valor por defecto**; si la variable falta, la app no arranca (es lo correcto: un secreto por defecto en producción es un secreto público)
   - `resend.api.key=${RESEND_API_KEY:}` — vacío por defecto; el envío de correo se desactiva solo si no hay clave
   - credenciales de BD y `app.cors.allowed-origins` también por variable
   - **quitar `server.error.include-stacktrace=always`**
   - antes del primer commit: `grep -rE "re_[A-Za-z0-9]|404E6352" backend/` debe salir vacío
-- [ ] Crear `backend/.env.example` y `docker-compose.yml` con solo el servicio `db`
-- [ ] `./mvnw clean compile` verde; la app arranca contra PostgreSQL local
-- [ ] Copiar `easymype-front` → `frontend/` sin `node_modules/`, `dist/`, `.claude/`
-- [ ] Borrar páginas, hooks, api y componentes de las secciones eliminadas (§1.6–1.8); dejar el router con Login / Register / una página vacía
-- [ ] Renombrar a Traza (`package.json`, `index.html`, `Sidebar`); quitar los `console.log` de `apiClient`
-- [ ] Crear `frontend/.env.example` (`VITE_API_URL`)
-- [ ] `npm install && npm run build && npm run lint` verdes
-- [ ] Un README corto en la raíz con cómo levantar las dos partes
+- [x] Crear `backend/.env.example` y `docker-compose.yml` con solo el servicio `db`
+- [x] `./mvnw clean compile` verde; la app arranca contra PostgreSQL local
+- [x] Copiar `easymype-front` → `frontend/` sin `node_modules/`, `dist/`, `.claude/`
+- [x] Borrar páginas, hooks, api y componentes de las secciones eliminadas (§1.6–1.8); dejar el router con Login / Register / una página vacía
+- [x] Renombrar a Traza (`package.json`, `index.html`, `Sidebar`); quitar los `console.log` de `apiClient`
+- [x] Crear `frontend/.env.example` (`VITE_API_URL`)
+- [x] `npm install && npm run build && npm run lint` verdes
+- [x] Un README corto en la raíz con cómo levantar las dos partes
 
 **Terminado cuando:** `./mvnw clean compile` y `npm run build` pasan, `grep -ri "easymype" backend/src frontend/src` no devuelve nada, el grep de secretos sale vacío, y un `register` + `login` por Postman devuelve un JWT válido.
+
+> **F1 cerrada el 26 de octubre de 2026.** Los cuatro criterios se cumplen. Añadido sobre lo previsto: `.github/workflows/ci.yml` se movió a la raíz del monorepo (con un secreto de CI nuevo, nunca el de EasyMype) y ganó un job de frontend; `docker-compose.yml` quedó con solo `db`; README en la raíz. Decisiones nuevas: **D28** (secretos locales vía `.env`), **D29** (401 en vez de 403 sin token). Dos arreglos sobre código heredado que no estaban en el plan: `parseJwt` decodificaba mal el UTF-8 del token (nombres con ñ/tildes salían rotos) y `AuthContext` llamaba a `setState` dentro de un efecto. Pendiente para F4a: adaptar `Badge`, `StatCard` y `Layout`, que se copiaron tal cual.
 
 **Cómo probarlo:** `docker compose up db` → `./mvnw spring-boot:run` → POST `/api/v1/auth/register` → copiar el token → GET de cualquier endpoint protegido con y sin token (200 / 401). En el front, `npm run dev`, registrarse y llegar a la pantalla vacía.
 
