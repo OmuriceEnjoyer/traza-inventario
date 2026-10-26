@@ -16,7 +16,7 @@ Dueños y encargados de compras de restaurantes pequeños que hoy llevan su inve
 - **Avisa antes:** la alerta llega antes de que venza (5 de 8 reportaron pérdidas por vencimiento).
 
 ## Conceptos
-- **Insumo:** lo que el restaurante compra (Salsa de ají). Tiene ID interno, nombre, unidad, **mínimo** definido por el dueño, y costo unitario de referencia (para calcular dinero en riesgo/ahorrado). Las unidades son una lista cerrada de 16: kg, gramo, litro, mililitro, unidad, balde, bidón, saco, caja, paquete, docena, lata, botella, bolsa, jaba, atado.
+- **Insumo:** lo que el restaurante compra (Salsa de ají). Tiene ID interno, nombre, unidad, **mínimo** definido por el dueño, y costo unitario de referencia, **obligatorio al crear el insumo** (es lo que permite que las cifras de dinero de Semana nunca salgan en cero por falta de costo; el costo de cada compra concreta sigue siendo opcional). Las unidades son una lista cerrada de 16: kg, gramo, litro, mililitro, unidad, balde, bidón, saco, caja, paquete, docena, lata, botella, bolsa, jaba, atado.
 - **Lote:** una compra concreta de un insumo: cantidad, fecha de vencimiento (opcional para no perecibles), fecha de registro, costo. El stock de un insumo = suma de sus lotes vigentes. Se consume primero lo que vence primero (FEFO).
 - **Movimiento:** compra (+), uso (−), merma "se malogró" (−, cuenta como pérdida). Alimenta el historial y la sección Semana.
 
@@ -25,7 +25,7 @@ Barra lateral (escritorio) / barra inferior (celular): **Inicio · Stock · Aler
 
 ### 1. Inicio — "Lo que vence primero, de un vistazo"
 - Fecha de hoy arriba a la derecha.
-- Tres contadores: **Vencen esta semana**, **Stock bajo**, **Todo bien**.
+- Tres contadores: **Vencen esta semana**, **Por comprar** (insumos con `hay < mínimo`), **Todo bien**. El segundo se llama "Por comprar" y no "Stock bajo" para no confundirse con el estado rojo de la tabla de Stock, que usa otro cálculo.
 - Lista "Vence primero": lotes ordenados por fecha de vencimiento; cada fila con nombre, cantidad, etiqueta de tiempo ("Vence mañana", "En 4 días") y color (rojo ≤1 día o vencido, ámbar ≤7 días).
 - Botón **"Ya la usé"** en cada fila (un toque).
 
@@ -37,8 +37,8 @@ Barra lateral (escritorio) / barra inferior (celular): **Inicio · Stock · Aler
   - **Queda poco** (ámbar): `50 % ≤ ratio < 100 %`.
   - **Bien** (verde): `ratio ≥ 100 %`. Si el mínimo es 0, siempre Bien.
   - Los dos umbrales son configurables por restaurante, no fijos en el código.
-- **"Estar bajo el mínimo" (`hay < mínimo`) es un concepto distinto del color**: es lo que dispara la alerta de stock bajo, lo que entra a la lista de compras y lo que cuenta el contador "Stock bajo" de Inicio. Un insumo puede estar bajo el mínimo y pintarse ámbar ("Queda poco") en vez de rojo.
-  - Ejemplo del prototipo: Pollo (8 de 20 kg, ratio 40 %) sale **rojo**; Aceite (2 de 3 bidones, ratio 67 %) sale **ámbar**; los dos están bajo el mínimo, por eso el contador dice 2 y la lista de compras tiene esos mismos 2 insumos.
+- **"Estar bajo el mínimo" (`hay < mínimo`) es un concepto distinto del color**: es lo que dispara la alerta de stock bajo, lo que entra a la lista de compras y lo que cuenta el contador "Por comprar" de Inicio. Un insumo puede estar bajo el mínimo y pintarse ámbar ("Queda poco") en vez de rojo.
+  - Ejemplo del prototipo: Pollo (8 de 20 kg, ratio 40 %) sale **rojo**; Aceite (2 de 3 bidones, ratio 67 %) sale **ámbar**; los dos están bajo el mínimo, por eso el contador "Por comprar" dice 2 y la lista de compras tiene esos mismos 2 insumos.
 - El mínimo lo define el dueño por insumo.
 - El stock de un insumo **no incluye los lotes vencidos**: un lote deja de sumar al día siguiente de su vencimiento, aunque sigue visible en Alertas y cuenta como pérdida en Semana.
 
@@ -53,7 +53,8 @@ Resumen en una línea ("Salsa de ají · 5 baldes · vence en 1 mes") + **Guarda
 - Tarjetas de **vencimiento** ("Vence mañana: Salsa de ají · 5 baldes · úsala primero") con **"Ya la usé"** y **"Se malogró"**.
 - Tarjetas de **stock bajo** ("Stock bajo: Pollo · Quedan 8 kg · tu mínimo es 20 kg") con **"Agregar a compras"**.
 - Panel "Cómo te avisamos": en la app (sí), hora del resumen diario (p. ej. 7:30 a. m.). WhatsApp automático **fuera de alcance** (ver abajo).
-- Las alertas se generan con un proceso programado diario y también al registrar movimientos.
+- Las alertas se generan de madrugada (00:05), al arrancar la aplicación y cada vez que se registra un movimiento. La hora que el restaurante configura es la del **resumen diario**, no la de generación: cuando llega el resumen, las alertas ya están al día.
+- Una alerta de vencimiento se cierra sola cuando su lote se acaba, sin importar desde qué pantalla se registró el uso.
 
 ### 3b. Lista de compras — "Qué comprar para volver a tu mínimo"
 - Insumos bajo el mínimo con checkbox: "Hay 8 kg · Mínimo 20 kg · **Comprar 12 kg**". Cantidad sugerida = mínimo − lo que hay.
@@ -67,13 +68,13 @@ Ventana: **los últimos 7 días** contados hacia atrás desde hoy (rodante, no s
   - **S/ dinero que se dejó de perder:** suma del valor de lo usado, dentro de la ventana, en movimientos que cumplen las dos condiciones: (a) el lote tenía una alerta de vencimiento **activa en ese momento**, y (b) se usó **antes o el mismo día** de su vencimiento. No importa desde dónde se registró el uso: vale igual tocar "Ya la usé" en Alertas o en Inicio que registrar "− Usé" desde Stock.
   - **Productos usados a tiempo:** cuántos lotes distintos entran en el cálculo anterior.
   - **Quiebres de stock evitados:** alertas de stock bajo que, dentro de la ventana, se resolvieron porque el insumo se repuso **sin haber llegado a 0**.
-- También mostrar lo perdido para que el contraste sea honesto: **S/ perdido** (mermas "Se malogró" + valor de los lotes que vencieron sin usar, dentro de la ventana) y **productos perdidos** (esos mismos lotes).
+- También mostrar lo perdido para que el contraste sea honesto: **S/ perdido** (mermas "Se malogró" + valor de los lotes que vencieron sin usar, dentro de la ventana) y **productos perdidos** (esos mismos lotes). Cada pérdida se cuenta **una sola vez**: si un lote vence y después se marca "Se malogró", es la misma pérdida, no dos.
 - Si no hay movimientos en la ventana, mostrar S/ 0 y la frase "Aún no hay movimientos en los últimos 7 días". Nunca un número inventado.
 - Pregunta guía: "¿Lo que se evitó perder cubre lo que cuesta la herramienta?" (referencia de precio objetivo: < S/49 al mes).
 - Esta sección y el historial general **solo los ve el dueño**, no el encargado.
 
 ## Ajustes por feedback de usuarios (E7) — obligatorios
-1. **Editar lo registrado**, sobre todo la fecha de vencimiento y la cantidad de un lote, por si se equivocaron al tipear. (2 usuarios)
+1. **Editar lo registrado**, sobre todo la fecha de vencimiento y la cantidad de un lote, por si se equivocaron al tipear. (2 usuarios) Corregir la fecha también corrige los avisos: si el lote figuraba como vencido por un error de tipeo y la fecha nueva es futura, vuelve a contar como stock disponible.
 2. **ID interno** para insumos y lotes, para no confundir entradas con el mismo nombre al buscar o registrar. Mostrar el ID de forma discreta (p. ej. `#0042`) donde ayude a distinguir. (1 usuario)
 3. **Historial de modificaciones**: qué cambió, valor anterior y nuevo, qué cuenta lo hizo y cuándo. Visible por insumo/lote y en una vista general accesible al dueño. (1 usuario)
 4. **Señalización / ayudas**: cada sección explica en una línea qué muestra y qué hacer ("Aquí ves lo que vence primero. Toca 'Ya la usé' cuando lo uses."). Leyenda de colores. Ayudas breves, descartables, sin tutoriales largos. (1 usuario + síntesis del equipo)
