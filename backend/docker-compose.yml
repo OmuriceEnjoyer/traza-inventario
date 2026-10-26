@@ -1,0 +1,21 @@
+# PostgreSQL para desarrollo local:  docker compose up db
+# Lee los valores de backend/.env (copialo de .env.example).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-traza}
+      POSTGRES_USER: ${DB_USER:-traza}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-traza}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-traza} -d ${DB_NAME:-traza}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
