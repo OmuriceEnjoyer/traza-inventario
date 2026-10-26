@@ -561,23 +561,29 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Objetivo:** el dominio de Traza existe en la base y las reglas de cálculo están probadas, aunque todavía no haya API ni pantallas.
 
-- [ ] Enums de §2.1
-- [ ] `Insumo` (con `codigo` correlativo por empresa), `Lote`, `Movimiento`, `Alerta`, `CambioRegistro`, `ConfiguracionAlertaEmpresa` adaptada
-- [ ] Repositorios con sus consultas por empresa
-- [ ] `StockCalculator`: `stockActual`, `estadoStock`, `nivelPct` (§2.5)
-- [ ] `FechasUtil`: `America/Lima`, `diasParaVencer`, etiqueta de tiempo (§2.6)
-- [ ] `MovimientoService` con FEFO, merma y `InsufficientStockException`
-- [ ] `HistorialService`: registra un `CambioRegistro` por campo modificado
-- [ ] `ListaComprasService` y `ResumenComprasService` con las definiciones de §2.9 (D23–D25; D26 queda para F5). Decidir y anotar como D30 cómo se congela el valor de un lote al vencer
-- [ ] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, y los cálculos de Compras (incluidos los casos sin datos)
-- [ ] Pruebas específicas de Compras: **D23** consumo diario ignora `MERMA` y ajustes, "aprendiendo" con < 7 días o < 2 usos, `diasCobertura` en 0/1/3/4 y con stock 0; **D24** insumo con 2 de 5 lotes perdidos aparece y uno con 10 % no, la sugerencia solo sale si es menor a la compra típica, sin consumo no hay sugerencia; **D25/D17** lote vencido y luego mermado cuenta una vez, ventana de 7 días (movimiento de hace 6 días dentro, de hace 8 fuera) y comparación con los 7 anteriores; **D27** el encargado recibe los montos en `null`. Siguen las pruebas de D15 y D21 (consistencia de alertas)
-- [ ] **Pruebas de D14 (marca de tiempo única):** resolver una alerta y su movimiento graba el **mismo** `LocalDateTime` en los dos; un uso registrado **el mismo día** que vence el lote (a cualquier hora, incluidas las 23:59) **sí** cuenta como usado a tiempo; uno del día siguiente no
-- [ ] **Pruebas de D15 (cierre automático):** un lote con alerta `VENCE_PRONTO` activa que llega a 0 por FEFO, por `uso-lote` y por `AJUSTE_SALIDA` deja la alerta en `RESUELTA_USADA` en los tres casos, y no queda ninguna alerta activa apuntando a un lote agotado
-- [ ] **Pruebas de D17 (sin doble conteo):** un lote que vence y luego se marca como merma suma su valor **una sola vez** a "S/ perdido" y cuenta como **un** producto perdido
-- [ ] **Pruebas de D21 (reevaluar al editar la fecha):** alargar la fecha fuera de la ventana deja la alerta `DESCARTADA`; acortarla dentro de la ventana crea la alerta sin duplicar una existente; un lote `VENCIDO` al que se le corrige la fecha a futuro vuelve a `VIGENTE` **y su cantidad reaparece en el stock del insumo**
-- [ ] Datos de demo en `DataInitializer` bajo perfil `demo`
+- [x] Enums de §2.1
+- [x] `Insumo` (con `codigo` correlativo por empresa), `Lote`, `Movimiento`, `Alerta`, `CambioRegistro`, `ConfiguracionAlertaEmpresa` adaptada
+- [x] Repositorios con sus consultas por empresa
+- [x] `StockCalculator`: `stockActual`, `estadoStock`, `nivelPct` (§2.5)
+- [x] `FechasUtil`: `America/Lima`, `diasParaVencer`, etiqueta de tiempo (§2.6)
+- [x] `MovimientoService` con FEFO, merma y `InsufficientStockException`
+- [x] `HistorialService`: registra un `CambioRegistro` por campo modificado
+- [x] `ListaComprasService` y `ResumenComprasService` con las definiciones de §2.9 (D23–D25; D26 queda para F5). Decidir y anotar como D30 cómo se congela el valor de un lote al vencer
+- [x] Pruebas unitarias: FEFO (reparto en varios lotes, lote exacto, insuficiente, lotes sin vencimiento al final), estado de stock en los 3 tramos y en los bordes (`ratio` 0.49/0.50/0.99/1.00, `minimo = 0`), lotes vencidos excluidos del stock (D2), etiquetas de tiempo (vencido, hoy, mañana, 4 días, no vence), lista de compras, y los cálculos de Compras (incluidos los casos sin datos)
+- [x] Pruebas específicas de Compras: **D23** consumo diario ignora `MERMA` y ajustes, "aprendiendo" con < 7 días o < 2 usos, `diasCobertura` en 0/1/3/4 y con stock 0; **D24** insumo con 2 de 5 lotes perdidos aparece y uno con 10 % no, la sugerencia solo sale si es menor a la compra típica, sin consumo no hay sugerencia; **D25/D17** lote vencido y luego mermado cuenta una vez, ventana de 7 días (movimiento de hace 6 días dentro, de hace 8 fuera) y comparación con los 7 anteriores; **D27** el encargado recibe los montos en `null`. Siguen las pruebas de D15 y D21 (consistencia de alertas)
+- [x] **Pruebas de D14 (marca de tiempo única):** resolver una alerta y su movimiento graba el **mismo** `LocalDateTime` en los dos; un uso registrado **el mismo día** que vence el lote (a cualquier hora, incluidas las 23:59) **sí** cuenta como usado a tiempo; uno del día siguiente no
+- [x] **Pruebas de D15 (cierre automático):** un lote con alerta `VENCE_PRONTO` activa que llega a 0 por FEFO, por `uso-lote` y por `AJUSTE_SALIDA` deja la alerta en `RESUELTA_USADA` en los tres casos, y no queda ninguna alerta activa apuntando a un lote agotado
+- [x] **Pruebas de D17 (sin doble conteo):** un lote que vence y luego se marca como merma suma su valor **una sola vez** a "S/ perdido" y cuenta como **un** producto perdido
+- [x] **Pruebas de D21 (reevaluar al editar la fecha):** alargar la fecha fuera de la ventana deja la alerta `DESCARTADA`; acortarla dentro de la ventana crea la alerta sin duplicar una existente; un lote `VENCIDO` al que se le corrige la fecha a futuro vuelve a `VIGENTE` **y su cantidad reaparece en el stock del insumo**
+- [x] Datos de demo en `DataInitializer` bajo perfil `demo`
 
 **Terminado cuando:** `./mvnw test` verde con ≥ 25 pruebas de lógica de negocio, el esquema se crea solo y, con el perfil `demo`, la base tiene el restaurante de ejemplo (1 lote vence mañana, 2 en ≤7 días, 2 insumos bajo el mínimo, el resto bien).
+
+> **F2 cerrada el 26 de octubre de 2026.** `./mvnw test` corre **100 pruebas** en verde. Con el perfil `demo` la base queda con los 6 insumos del prototipo: Salsa de ají vence mañana, Crema de ají en 4 días y Mayonesa en 6; **Pollo (8 de 20 kg) y Aceite (2 de 3 bidones)** son los 2 por comprar, y Papa queda bien. "Lo que se botó" sale con 2 eventos (S/ 120) frente a S/ 90 la semana anterior.
+>
+> **D30** quedó decidida y registrada. Añadido sobre lo previsto, por los ajustes de Rafael al plan: la consulta de stock **filtra también por fecha**, así que un lote vencido ayer no suma aunque el proceso diario no haya corrido; `LoteService.cerrarVencidos(hoy)` se escribió y se probó en esta fase (el `@Scheduled` de la F3 solo lo llamará); y toda fecha que participa en un cálculo se asigna desde un `Clock` inyectado, nunca con `@CreationTimestamp`.
+>
+> Decisión de alcance: el stack de `Producto` y el de `AlertaInventario` se borraron enteros, incluidos sus controladores. Tras esta fase **la API expone solo `/auth`**; la F3 escribe todos los endpoints de §3 contra el modelo nuevo. `Role` sigue en `ADMIN`/`USER` hasta la F3, tal como dice el plan.
 
 **Cómo probarlo:** `./mvnw test`; luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=demo` y revisar las tablas con `psql` o cualquier cliente: los stocks derivados deben coincidir con la suma de lotes.
 

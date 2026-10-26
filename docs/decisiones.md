@@ -2,7 +2,7 @@
 
 Decisiones de producto y técnicas que no estaban cerradas en `docs/producto.md` y que afectan al código. Una línea por decisión, con su motivo. Se citan desde `docs/PLAN.md` como D1, D2, …
 
-Cuando aparezca algo nuevo que `docs/producto.md` no responda: preguntar antes de inventarlo (regla de `CLAUDE.md`) y anotar la respuesta aquí como D30 en adelante, con su fecha.
+Cuando aparezca algo nuevo que `docs/producto.md` no responda: preguntar antes de inventarlo (regla de `CLAUDE.md`) y anotar la respuesta aquí como D31 en adelante, con su fecha.
 
 ---
 
@@ -74,6 +74,18 @@ Propuestas por Claude al implementar la F1 y **confirmadas por Rafael el 26 de o
 |---|---|---|
 | **D28** | **Los secretos locales se leen de `backend/.env`** mediante `spring.config.import=optional:file:./.env[.properties]` en `application.properties`. En producción las mismas claves llegan como variables de entorno y el import no hace nada. | El plan y `CLAUDE.md` mandan que los secretos vivan en `.env`, pero Spring Boot no lee `.env` por su cuenta: sin esto habría que exportar `APP_JWT_SECRET` a mano en cada terminal, y lo previsible es que acabe hardcodeado "un rato" en `application.properties`. El import es `optional:`, así que no estorba en Railway. |
 | **D29** | **Una petición sin token (o con uno vencido) responde `401`, no `403`.** `SecurityConfig` monta un `HttpStatusEntryPoint(UNAUTHORIZED)`; el `403` queda para el caso real de rol insuficiente. | EasyMype devolvía `403` en los dos casos, pero el interceptor de `apiClient` solo devuelve al usuario a `/login` con un `401`: con el token vencido se quedaba viendo errores sin saber por qué. Además es lo que pide el "Cómo probarlo" de la F1 (200 / 401) y lo que necesitará la prueba de roles de la F3. |
+
+---
+
+## 26 de octubre de 2026 — F2 (modelo de datos)
+
+Decidió: Rafael, sobre una propuesta de Claude al implementar la F2. Cierra la única pregunta que el plan dejaba abierta para esta fase.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D30** | **Cómo se congela el valor de un lote al vencer.** Dos registros para dos pérdidas que nunca se solapan: lo que alguien **bota a mano** ("Se malogró", total o parcial) vive en un `Movimiento` de tipo `MERMA` con su `valorizado`; lo que **sobra al vencer** se congela en el lote, en `cantidadPerdida` y `valorPerdido`, junto con `fechaCierre`. Una merma sobre un lote **ya vencido** no crea movimiento: solo cierra la alerta como `RESUELTA_MERMA`. Así, **"Lo que se botó" = Σ `valorizado` de las `MERMA` de la ventana + Σ `valorPerdido` de los lotes que pasaron a `VENCIDO` en la ventana**, y la `cantidadPerdida` de un insumo en D24 = restos vencidos + cantidades mermadas de sus lotes cerrados. | Las dos opciones que barajaba el plan fallaban por un lado. Meter el vencimiento como un `Movimiento MERMA` haría que `MERMA` signifique dos cosas —lo que alguien botó y lo que se pasó de fecha—, ensuciaría el historial y los filtros de "qué salió esta semana" con movimientos que nadie registró. Y congelar *toda* la pérdida en el lote se comía las mermas parciales: un balde del que se bota 1 y se usan 4 cerraría como agotado, con pérdida 0, borrando una pérdida real. Separándolas, **D17 queda garantizado por construcción y no por una regla aparte**: una merma baja la cantidad restante, así que al vencer solo queda por perder lo que no se mermó, y la merma posterior a un vencimiento no existe. No hay nada que deduplicar. Además encaja con D21: reabrir un lote vencido por un error de tipeo solo tiene que limpiar los tres campos del lote, sin inventar contra-movimientos. |
+
+Consecuencia en la UI: la lista de "qué se botó" enseña **eventos de pérdida**, no lotes. Un lote mermado a medias el lunes y vencido el jueves aparece **dos veces**, porque son dos pérdidas distintas y reales; lo que ya no puede pasar es que la *misma* pérdida salga dos veces. En la API, "sin pérdidas" es `total = 0`, no `null` ni un mensaje: el texto lo pone la pantalla.
 
 ---
 

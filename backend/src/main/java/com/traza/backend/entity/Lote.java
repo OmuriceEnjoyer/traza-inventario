@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 /**
  * Una compra concreta de un insumo: cantidad y fecha de vencimiento. Es la
- * pieza central de Traza y no tiene equivalente en EasyMype.
+ * pieza central de Traza: el stock de un insumo es la suma de sus lotes.
  */
 @Entity
 @Table(
