@@ -2,6 +2,7 @@ package com.traza.backend.repository;
 
 import com.traza.backend.entity.Movimiento;
 import com.traza.backend.entity.TipoMovimiento;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,8 +15,10 @@ import java.util.Optional;
 @Repository
 public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "usuario", "alertaOrigen"})
     Optional<Movimiento> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "usuario", "alertaOrigen"})
     List<Movimiento> findByEmpresaIdOrderByFechaDesc(Long empresaId);
 
     boolean existsByLoteId(Long loteId);
@@ -23,11 +26,14 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     /** Un lote solo se puede borrar si no tiene mas que su propia COMPRA. */
     boolean existsByLoteIdAndTipoNot(Long loteId, TipoMovimiento tipo);
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "usuario", "alertaOrigen"})
     List<Movimiento> findTop20ByInsumoIdOrderByFechaDesc(Long insumoId);
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "usuario", "alertaOrigen"})
     List<Movimiento> findByEmpresaIdAndInsumoIdOrderByFechaDesc(Long empresaId, Long insumoId);
 
     /** Movimientos de un tipo en una ventana: la base de D23 (consumo) y D25 (mermas). */
+    @EntityGraph(attributePaths = {"insumo", "lote"})
     List<Movimiento> findByEmpresaIdAndTipoAndFechaBetween(
             Long empresaId, TipoMovimiento tipo, LocalDateTime desde, LocalDateTime hasta);
 

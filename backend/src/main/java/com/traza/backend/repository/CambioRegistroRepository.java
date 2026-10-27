@@ -2,6 +2,7 @@ package com.traza.backend.repository;
 
 import com.traza.backend.entity.CambioRegistro;
 import com.traza.backend.entity.TipoEntidad;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -11,8 +12,10 @@ import java.util.List;
 @Repository
 public interface CambioRegistroRepository extends JpaRepository<CambioRegistro, Long> {
 
+    @EntityGraph(attributePaths = {"usuario"})
     List<CambioRegistro> findByEmpresaIdOrderByFechaDesc(Long empresaId);
 
+    @EntityGraph(attributePaths = {"usuario"})
     List<CambioRegistro> findByEmpresaIdAndTipoEntidadAndEntidadIdOrderByFechaDesc(
             Long empresaId, TipoEntidad tipoEntidad, Long entidadId);
 

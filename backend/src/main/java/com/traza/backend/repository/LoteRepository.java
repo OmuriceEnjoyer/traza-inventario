@@ -2,6 +2,7 @@ package com.traza.backend.repository;
 
 import com.traza.backend.entity.EstadoLote;
 import com.traza.backend.entity.Lote;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,10 +16,13 @@ import java.util.Optional;
 @Repository
 public interface LoteRepository extends JpaRepository<Lote, Long> {
 
+    @EntityGraph(attributePaths = {"insumo"})
     Optional<Lote> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    @EntityGraph(attributePaths = {"insumo"})
     List<Lote> findByInsumoIdAndEstadoOrderByFechaVencimientoAsc(Long insumoId, EstadoLote estado);
 
+    @EntityGraph(attributePaths = {"insumo"})
     List<Lote> findByInsumoIdOrderByFechaVencimientoAsc(Long insumoId);
 
     boolean existsByCodigoAndEmpresaId(String codigo, Long empresaId);
@@ -44,7 +48,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     /** Lotes que cuentan para el stock, en orden FEFO: antes lo que vence antes. */
     @Query("""
-        SELECT l FROM Lote l
+        SELECT l FROM Lote l JOIN FETCH l.insumo
         WHERE l.insumo.id = :insumoId
           AND l.estado = com.traza.backend.entity.EstadoLote.VIGENTE
           AND (l.fechaVencimiento IS NULL OR l.fechaVencimiento >= :hoy)
@@ -57,7 +61,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     /** Los que ya pasaron de fecha pero siguen marcados VIGENTE: los cierra cerrarVencidos(). */
     @Query("""
-        SELECT l FROM Lote l
+        SELECT l FROM Lote l JOIN FETCH l.insumo
         WHERE l.estado = com.traza.backend.entity.EstadoLote.VIGENTE
           AND l.fechaVencimiento IS NOT NULL
           AND l.fechaVencimiento < :hoy
@@ -66,7 +70,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     /** Próximos vencimientos de la empresa: alimenta "Vence primero" de Inicio. */
     @Query("""
-        SELECT l FROM Lote l
+        SELECT l FROM Lote l JOIN FETCH l.insumo
         WHERE l.empresa.id = :empresaId
           AND l.estado = com.traza.backend.entity.EstadoLote.VIGENTE
           AND l.fechaVencimiento IS NOT NULL
@@ -76,7 +80,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     /** Lotes cerrados dentro de una ventana: base de D24 (sobrecompra) y D25 (pérdidas). */
     @Query("""
-        SELECT l FROM Lote l
+        SELECT l FROM Lote l JOIN FETCH l.insumo
         WHERE l.empresa.id = :empresaId
           AND l.fechaCierre IS NOT NULL
           AND l.fechaCierre >= :desde AND l.fechaCierre < :hasta
@@ -87,7 +91,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
 
     /** Los que entran en la ventana de aviso: el proceso diario les crea la alerta (D18). */
     @Query("""
-        SELECT l FROM Lote l
+        SELECT l FROM Lote l JOIN FETCH l.insumo
         WHERE l.empresa.id = :empresaId
           AND l.estado = com.traza.backend.entity.EstadoLote.VIGENTE
           AND l.fechaVencimiento IS NOT NULL
@@ -99,5 +103,6 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
                                       @Param("hasta") LocalDate hasta);
 
     /** Todos los lotes de la empresa: vida útil y compra típica de D24. */
+    @EntityGraph(attributePaths = {"insumo"})
     List<Lote> findByEmpresaId(Long empresaId);
 }

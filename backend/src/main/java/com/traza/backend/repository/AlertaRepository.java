@@ -3,6 +3,7 @@ package com.traza.backend.repository;
 import com.traza.backend.entity.Alerta;
 import com.traza.backend.entity.EstadoAlerta;
 import com.traza.backend.entity.TipoAlerta;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,10 +13,18 @@ import java.util.Optional;
 @Repository
 public interface AlertaRepository extends JpaRepository<Alerta, Long> {
 
+    /**
+     * Trae ya cargado lo que el mapper necesita. Las relaciones son LAZY y el
+     * DTO se arma en el controlador, fuera de la transaccion: sin esto salta
+     * LazyInitializationException (open-in-view esta desactivado a proposito).
+     */
+    @EntityGraph(attributePaths = {"insumo", "lote", "lote.insumo"})
     Optional<Alerta> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "lote.insumo"})
     List<Alerta> findByEmpresaIdAndEstadoOrderByCreatedAtDesc(Long empresaId, EstadoAlerta estado);
 
+    @EntityGraph(attributePaths = {"insumo", "lote", "lote.insumo"})
     List<Alerta> findByEmpresaIdOrderByCreatedAtDesc(Long empresaId);
 
     /** Anti-duplicado: no se crea otra alerta del mismo tipo si ya hay una activa. */

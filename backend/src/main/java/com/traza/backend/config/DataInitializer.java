@@ -6,6 +6,7 @@ import com.traza.backend.service.LoteService;
 import com.traza.backend.service.MovimientoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,7 +38,6 @@ import java.util.List;
 public class DataInitializer {
 
     private static final String USUARIO_DEMO = "demo";
-    private static final String CLAVE_DEMO = "Demo2026x";
 
     private final EmpresaRepository empresaRepository;
     private final UsuarioRepository usuarioRepository;
@@ -49,6 +49,13 @@ public class DataInitializer {
     private final MovimientoService movimientoService;
     private final Clock clock;
 
+    /**
+     * Sin valor por defecto a proposito: una clave escrita en el codigo acaba
+     * en el repositorio y en produccion. Si falta, no se crea el usuario.
+     */
+    @Value("${demo.password:}")
+    private String clavePlana;
+
     @Bean
     public ApplicationRunner cargarDatosDemo() {
         return args -> cargar();
@@ -58,6 +65,11 @@ public class DataInitializer {
     protected void cargar() {
         if (usuarioRepository.existsByUsername(USUARIO_DEMO)) {
             log.info("Los datos de demo ya estaban cargados, no se toca nada");
+            return;
+        }
+        if (clavePlana == null || clavePlana.isBlank()) {
+            log.warn("No hay DEMO_PASSWORD: no se cargan los datos de demo. "
+                    + "Define la variable en backend/.env para usar el perfil demo.");
             return;
         }
 
@@ -72,7 +84,7 @@ public class DataInitializer {
         Usuario duenio = usuarioRepository.save(Usuario.builder()
                 .username(USUARIO_DEMO)
                 .email("demo@elbuensabor.pe")
-                .passwordHash(passwordEncoder.encode(CLAVE_DEMO))
+                .passwordHash(passwordEncoder.encode(clavePlana))
                 .firstName("Rosa").lastName("Huamán")
                 .role(Role.DUENO).enabled(true).empresa(empresa)
                 .build());
@@ -128,8 +140,9 @@ public class DataInitializer {
         // Cierra lo que ya pasó de fecha: congela su pérdida y mueve las alertas.
         loteService.cerrarVencidos(hoy);
 
-        log.info("Datos de demo cargados. Restaurante '{}', usuario '{}' / {}",
-                empresa.getNombre(), USUARIO_DEMO, CLAVE_DEMO);
+        log.info("Datos de demo cargados. Restaurante '{}', usuario '{}' "
+                        + "(la clave es la de DEMO_PASSWORD)",
+                empresa.getNombre(), USUARIO_DEMO);
     }
 
     private Insumo crear(Empresa empresa, String nombre, Unidad unidad,
