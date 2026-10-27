@@ -13,7 +13,16 @@
 #   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
 @host = http://localhost:8080/api/v1
-@sufijo = {{$randomInt 1000 9999}}
+
+# Cambia el sufijo cada vez que repitas el recorrido: el usuario y el correo
+# son unicos, asi que con el mismo numero el paso 1 daria 409.
+@sufijo = 01
+
+# La alerta de vencimiento solo nace si el lote entra en la ventana de aviso,
+# que por defecto son 7 dias. Pon aqui una fecha cercana y otra lejana; si ha
+# pasado tiempo desde que se escribio esto, actualizalas.
+@venceManana = 2026-10-28
+@venceLejos = 2026-12-31
 
 ### 1. Crear el restaurante. El dueño nace con la cuenta.
 # @name registro
@@ -54,7 +63,7 @@ POST {{host}}/lotes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "insumoId": {{insumoId}}, "cantidad": 5, "fechaVencimiento": "2026-12-31", "costoTotal": 140.00 }
+{ "insumoId": {{insumoId}}, "cantidad": 5, "fechaVencimiento": "{{venceManana}}", "costoTotal": 140.00 }
 
 @loteId = {{lote.response.body.id}}
 
@@ -68,6 +77,11 @@ Authorization: Bearer {{token}}
 
 ### 7. Forzar el proceso de alertas sin esperar a las 00:05.
 #    Solo existe con los perfiles dev y demo; en producción responde 404.
+#
+#    Va a decir "alertasCreadas": 0, y está bien: la alerta ya nació con la
+#    compra del paso 4, que es el tercer disparo de D18. El anti-duplicado
+#    impide crearla otra vez. Sirve igual para ver el ciclo cuando el lote se
+#    compró antes de entrar en la ventana de aviso.
 POST {{host}}/dev/proceso-diario
 Authorization: Bearer {{token}}
 
@@ -92,7 +106,7 @@ POST {{host}}/lotes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "insumoId": {{insumoId}}, "cantidad": 4, "fechaVencimiento": "2026-12-31", "costoTotal": 112.00 }
+{ "insumoId": {{insumoId}}, "cantidad": 4, "fechaVencimiento": "{{venceLejos}}", "costoTotal": 112.00 }
 
 @loteId2 = {{lote2.response.body.id}}
 
@@ -108,10 +122,20 @@ GET {{host}}/compras/resumen
 Authorization: Bearer {{token}}
 
 ### 13. La lista de compras se deriva de estar bajo el mínimo (D20).
+#     Aquí sale vacía a propósito: quedan 3 baldes y el mínimo es 2, así que
+#     no hay nada que comprar. Para verla con contenido, usa más cantidad en
+#     el paso 9 o baja el mínimo del insumo con PUT /insumos/{id}.
 GET {{host}}/compras/lista
 Authorization: Bearer {{token}}
 
-### 14. Crear un encargado.
+### 14. Ver los usuarios del restaurante (de aqui sale el id para el paso 22).
+# @name usuarios
+GET {{host}}/usuarios
+Authorization: Bearer {{token}}
+
+@duenioId = {{usuarios.response.body.0.id}}
+
+### 15. Crear un encargado.
 POST {{host}}/usuarios
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -125,7 +149,7 @@ Content-Type: application/json
   "role": "ENCARGADO"
 }
 
-### 15. Entrar como encargado.
+### 16. Entrar como encargado.
 # @name loginEncargado
 POST {{host}}/auth/login
 Content-Type: application/json
@@ -134,34 +158,33 @@ Content-Type: application/json
 
 @tokenEncargado = {{loginEncargado.response.body.token}}
 
-### 16. D27: el mismo resumen, visto por el encargado.
+### 17. D27: el mismo resumen, visto por el encargado.
 #     "botado.total" y "botado.semanaAnterior" llegan en null, pero la
 #     lista de qué se botó sí la ve: es lo que más le sirve.
 GET {{host}}/compras/resumen
 Authorization: Bearer {{tokenEncargado}}
 
-### 17. D7: el encargado no gestiona usuarios. Debe responder 403.
+### 18. D7: el encargado no gestiona usuarios. Debe responder 403.
 GET {{host}}/usuarios
 Authorization: Bearer {{tokenEncargado}}
 
-### 18. Ni ve el historial general. También 403.
+### 19. Ni ve el historial general. También 403.
 GET {{host}}/historial
 Authorization: Bearer {{tokenEncargado}}
 
-### 19. Pero sí el historial del insumo que abre (E7 #3, D7).
+### 20. Pero sí el historial del insumo que abre (E7 #3, D7).
 GET {{host}}/insumos/{{insumoId}}/historial
 Authorization: Bearer {{tokenEncargado}}
 
-### 20. El historial general, con el dueño: qué cambió, de qué a qué y quién.
+### 21. El historial general, con el dueño: qué cambió, de qué a qué y quién.
 GET {{host}}/historial
 Authorization: Bearer {{token}}
 
-### 21. Sin token: 401, no 403 (D29). Es lo que devuelve al usuario al login.
+### 22. Sin token: 401, no 403 (D29). Es lo que devuelve al usuario al login.
 GET {{host}}/insumos
 
-### 22. El único dueño no puede deshabilitarse: 409.
-#     Reemplaza el 1 por el id que devuelve GET /usuarios.
-PATCH {{host}}/usuarios/1
+### 23. El único dueño no puede deshabilitarse: 409.
+PATCH {{host}}/usuarios/{{duenioId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
