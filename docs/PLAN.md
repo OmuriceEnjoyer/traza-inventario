@@ -593,18 +593,28 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Objetivo:** todos los endpoints de §3 funcionando, con rol y empresa verificados.
 
-- [ ] `Role` → `DUENO`/`ENCARGADO` y `@PreAuthorize` en todos los controladores
-- [ ] `InsumoController`, `LoteController`, `MovimientoController`
-- [ ] `AlertaController` con las acciones de un toque y `alertaOrigen` en el movimiento
-- [ ] `ComprasController` (lista + resumen), `InicioController`
-- [ ] `ConfiguracionAlertaController`, `HistorialController`, `UsuarioController`
-- [ ] Generación de alertas (D18): `@Scheduled` a las **00:05 `America/Lima`** + **al arrancar la app** + al registrar movimientos (listener adaptado). La hora configurable del restaurante es solo la del resumen diario
-- [ ] Auto-resolución de `STOCK_BAJO` al reponer; cierre `RESUELTA_USADA` al agotar un lote avisado (D15); `EXPIRADA` + lote `VENCIDO` al pasar la fecha; reevaluación de alertas al editar la fecha de un lote (D21)
-- [ ] DTOs y mappers; validación Bean Validation en todos los request
-- [ ] Pruebas `@WebMvcTest` por controlador (200/400/403/404/409) y **una prueba explícita de aislamiento multi-tenant**: el usuario de la empresa A recibe 404 al pedir un insumo de la empresa B
-- [ ] Colección de Postman o archivo `.http` en `docs/`
+- [x] `Role` → `DUENO`/`ENCARGADO` y `@PreAuthorize` en todos los controladores
+- [x] `InsumoController`, `LoteController`, `MovimientoController`
+- [x] `AlertaController` con las acciones de un toque y `alertaOrigen` en el movimiento
+- [x] `ComprasController` (lista + resumen), `InicioController`
+- [x] `ConfiguracionAlertaController`, `HistorialController`, `UsuarioController`
+- [x] Generación de alertas (D18): `@Scheduled` a las **00:05 `America/Lima`** + **al arrancar la app** + al registrar movimientos (listener adaptado). La hora configurable del restaurante es solo la del resumen diario
+- [x] Auto-resolución de `STOCK_BAJO` al reponer; cierre `RESUELTA_USADA` al agotar un lote avisado (D15); `EXPIRADA` + lote `VENCIDO` al pasar la fecha; reevaluación de alertas al editar la fecha de un lote (D21)
+- [x] DTOs y mappers; validación Bean Validation en todos los request
+- [x] Pruebas `@WebMvcTest` por controlador (200/400/403/404/409) y **una prueba explícita de aislamiento multi-tenant**: el usuario de la empresa A recibe 404 al pedir un insumo de la empresa B
+- [x] Colección de Postman o archivo `.http` en `docs/`
 
 **Terminado cuando:** `./mvnw test` verde, todos los endpoints de §3 responden, ninguno filtra datos de otra empresa y un encargado recibe 403 en los endpoints de dueño.
+
+> **F3 cerrada el 27 de octubre de 2026.** `./mvnw test` corre **134 pruebas** en verde. **35 endpoints**, ninguno sin `@PreAuthorize` y ninguno aceptando un `empresaId` del cliente. `Role` pasó a `DUENO`/`ENCARGADO` en backend y frontend.
+>
+> Añadido sobre lo previsto, por los ajustes de Rafael: `POST /dev/proceso-diario` bajo `@Profile({"dev","demo"})`; el proceso diario trata **cada empresa en su propia transacción** y sigue con las demás si una falla; `DELETE /alertas/{id}` deja la alerta en `DESCARTADA` y nunca la borra; y `PATCH /usuarios/{id}` no deja que el dueño se cambie el rol ni se deshabilite siendo el único activo (409).
+>
+> Lo que §3 no decía y la F2 obligó a cambiar: `/compras/resumen` sin `gasto` (D26 es de F5); `botado.items[]` son **eventos de pérdida** y no lotes, porque con D30 un lote puede aparecer dos veces; y `/alertas/{id}/malograda` sobre un lote ya vencido no crea movimiento y lo dice en `movimientoCreado`.
+>
+> **Las 12 pruebas de integración encontraron un bug que las de mocks no podían ver:** `LazyInitializationException` al armar los DTO fuera de la transacción (las `@ManyToOne` son LAZY y `open-in-view` está desactivado). Listar alertas, listar movimientos y registrar una merma devolvían 500. Arreglado con `@EntityGraph` y `JOIN FETCH`.
+>
+> ⚠️ En la máquina de Rafael esas 12 **se saltan**: Docker Desktop 29.3.0 no se entiende con Testcontainers 1.21.2 (ver `CLAUDE.local.md`). Se verificaron apuntándolas a la base de `docker compose`, y el CI tiene un paso que falla si se saltaran allí.
 
 **Cómo probarlo:** recorrer el flujo completo por Postman — registrar restaurante → crear insumo → crear lote que vence mañana → forzar el proceso de alertas → ver la alerta → POST `/alertas/{id}/usada` → comprobar que el stock bajó y la alerta quedó `RESUELTA_USADA`; registrar una merma y comprobar que aparece en `/compras/resumen` → `botado`, y que con token de encargado los montos vienen en `null`.
 

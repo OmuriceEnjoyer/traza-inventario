@@ -1,0 +1,168 @@
+### Traza — recorrido completo de la API
+#
+# Se ejecuta de arriba abajo, sin copiar ni pegar nada: cada petición guarda lo
+# que la siguiente necesita.
+#
+#   VS Code  → extensión "REST Client", botón "Send Request" sobre cada bloque
+#   IntelliJ → botón ▶ al margen
+#
+# Antes: levantar la API con el perfil demo o dev, que son los que activan
+# POST /dev/proceso-diario:
+#
+#   cd backend
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+@host = http://localhost:8080/api/v1
+@sufijo = {{$randomInt 1000 9999}}
+
+### 1. Crear el restaurante. El dueño nace con la cuenta.
+# @name registro
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "duenio{{sufijo}}",
+  "email": "duenio{{sufijo}}@buensabor.pe",
+  "password": "Traza2026x",
+  "firstName": "Rosa",
+  "lastName": "Huamán",
+  "empresaNombre": "Pollería El Buen Sabor {{sufijo}}"
+}
+
+### Guardamos su token para el resto del recorrido.
+@token = {{registro.response.body.token}}
+
+### 2. Entrar (no hace falta ahora, pero es el camino del día a día).
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "username": "duenio{{sufijo}}", "password": "Traza2026x" }
+
+### 3. Crear un insumo. El costo de referencia es obligatorio (D16).
+# @name insumo
+POST {{host}}/insumos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "nombre": "Salsa de ají", "unidad": "BALDE", "minimo": 2, "costoUnitarioReferencia": 28.00 }
+
+@insumoId = {{insumo.response.body.id}}
+
+### 4. Registrar la compra. Vence mañana, así que nace ya con su alerta (D18).
+# @name lote
+POST {{host}}/lotes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "insumoId": {{insumoId}}, "cantidad": 5, "fechaVencimiento": "2026-12-31", "costoTotal": 140.00 }
+
+@loteId = {{lote.response.body.id}}
+
+### 5. La tabla de Stock: el stock sale de los lotes, nadie lo escribe.
+GET {{host}}/insumos
+Authorization: Bearer {{token}}
+
+### 6. Inicio: los 3 contadores cuentan insumos, no lotes (D5).
+GET {{host}}/inicio
+Authorization: Bearer {{token}}
+
+### 7. Forzar el proceso de alertas sin esperar a las 00:05.
+#    Solo existe con los perfiles dev y demo; en producción responde 404.
+POST {{host}}/dev/proceso-diario
+Authorization: Bearer {{token}}
+
+### 8. Las alertas activas, con los botones que debe mostrar cada tarjeta.
+# @name alertas
+GET {{host}}/alertas?estado=ACTIVA
+Authorization: Bearer {{token}}
+
+@alertaId = {{alertas.response.body.0.id}}
+
+### 9. "Ya la usé": un toque. Deja el movimiento con su alertaOrigen y
+#    cierra la alerta como RESUELTA_USADA, con la misma marca (D14).
+POST {{host}}/alertas/{{alertaId}}/usada
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "cantidad": 2 }
+
+### 10. Otra compra, para tener algo que botar.
+# @name lote2
+POST {{host}}/lotes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "insumoId": {{insumoId}}, "cantidad": 4, "fechaVencimiento": "2026-12-31", "costoTotal": 112.00 }
+
+@loteId2 = {{lote2.response.body.id}}
+
+### 11. "Se malogró" sobre parte de ese lote.
+POST {{host}}/movimientos/merma
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "loteId": {{loteId2}}, "cantidad": 1, "motivo": "se malogró" }
+
+### 12. Compras, con el dueño: "Lo que se botó" trae el monto en soles.
+GET {{host}}/compras/resumen
+Authorization: Bearer {{token}}
+
+### 13. La lista de compras se deriva de estar bajo el mínimo (D20).
+GET {{host}}/compras/lista
+Authorization: Bearer {{token}}
+
+### 14. Crear un encargado.
+POST {{host}}/usuarios
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "username": "encargado{{sufijo}}",
+  "email": "encargado{{sufijo}}@buensabor.pe",
+  "password": "Traza2026x",
+  "firstName": "Ana",
+  "lastName": "Quispe",
+  "role": "ENCARGADO"
+}
+
+### 15. Entrar como encargado.
+# @name loginEncargado
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "username": "encargado{{sufijo}}", "password": "Traza2026x" }
+
+@tokenEncargado = {{loginEncargado.response.body.token}}
+
+### 16. D27: el mismo resumen, visto por el encargado.
+#     "botado.total" y "botado.semanaAnterior" llegan en null, pero la
+#     lista de qué se botó sí la ve: es lo que más le sirve.
+GET {{host}}/compras/resumen
+Authorization: Bearer {{tokenEncargado}}
+
+### 17. D7: el encargado no gestiona usuarios. Debe responder 403.
+GET {{host}}/usuarios
+Authorization: Bearer {{tokenEncargado}}
+
+### 18. Ni ve el historial general. También 403.
+GET {{host}}/historial
+Authorization: Bearer {{tokenEncargado}}
+
+### 19. Pero sí el historial del insumo que abre (E7 #3, D7).
+GET {{host}}/insumos/{{insumoId}}/historial
+Authorization: Bearer {{tokenEncargado}}
+
+### 20. El historial general, con el dueño: qué cambió, de qué a qué y quién.
+GET {{host}}/historial
+Authorization: Bearer {{token}}
+
+### 21. Sin token: 401, no 403 (D29). Es lo que devuelve al usuario al login.
+GET {{host}}/insumos
+
+### 22. El único dueño no puede deshabilitarse: 409.
+#     Reemplaza el 1 por el id que devuelve GET /usuarios.
+PATCH {{host}}/usuarios/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "enabled": false }
