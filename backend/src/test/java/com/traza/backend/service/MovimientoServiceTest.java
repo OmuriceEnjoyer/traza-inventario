@@ -34,6 +34,7 @@ class MovimientoServiceTest {
     @Mock private MovimientoRepository movimientoRepository;
     @Mock private LoteRepository loteRepository;
     @Mock private AlertaService alertaService;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     private MovimientoService servicio;
     private Empresa empresa;
@@ -46,7 +47,7 @@ class MovimientoServiceTest {
         pollo = TestDatos.insumo(empresa);
         usuario = TestDatos.duenio(empresa);
         servicio = new MovimientoService(movimientoRepository, loteRepository,
-                alertaService, TestDatos.reloj());
+                alertaService, eventPublisher, TestDatos.reloj());
         when(movimientoRepository.save(any(Movimiento.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         when(loteRepository.save(any(Lote.class))).thenAnswer(inv -> inv.getArgument(0));

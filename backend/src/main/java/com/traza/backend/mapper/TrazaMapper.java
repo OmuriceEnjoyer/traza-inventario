@@ -1,0 +1,214 @@
+package com.traza.backend.mapper;
+
+import com.traza.backend.domain.FechasUtil;
+import com.traza.backend.domain.StockCalculator;
+import com.traza.backend.dto.alerta.AlertaResponseDTO;
+import com.traza.backend.dto.historial.CambioResponseDTO;
+import com.traza.backend.dto.insumo.InsumoFrecuenteDTO;
+import com.traza.backend.dto.insumo.InsumoResponseDTO;
+import com.traza.backend.dto.lote.LoteResponseDTO;
+import com.traza.backend.dto.movimiento.MovimientoResponseDTO;
+import com.traza.backend.dto.usuario.UsuarioResponseDTO;
+import com.traza.backend.entity.*;
+import com.traza.backend.service.InsumoService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * De entidades a DTOs.
+ *
+ * <p>Aquí se calculan los derivados que no son columnas —estado de stock, nivel,
+ * días para vencer, etiquetas— para que ningún controlador los repita y para
+ * que las palabras que ve el usuario salgan de un solo sitio.
+ */
+@Component
+@RequiredArgsConstructor
+public class TrazaMapper {
+
+    private final Clock clock;
+
+    private LocalDate hoy() {
+        return LocalDate.now(clock);
+    }
+
+    // --- insumo -------------------------------------------------------------
+
+    public InsumoResponseDTO aInsumo(Insumo insumo, BigDecimal stock,
+                                     ConfiguracionAlertaEmpresa config,
+                                     LocalDate proximoVencimiento) {
+        EstadoStock estado = StockCalculator.calcularEstado(
+                stock, insumo.getMinimo(), config.getUmbralStockBajo(), config.getUmbralQuedaPoco());
+
+        return InsumoResponseDTO.builder()
+                .id(insumo.getId())
+                .codigo(insumo.getCodigo())
+                .nombre(insumo.getNombre())
+                .unidad(insumo.getUnidad())
+                .unidadEtiqueta(insumo.getUnidad().etiqueta(stock))
+                .minimo(insumo.getMinimo())
+                .stockActual(stock)
+                .estadoStock(estado)
+                .estadoEtiqueta(etiquetaDe(estado))
+                .nivelPct(StockCalculator.nivelPct(stock, insumo.getMinimo()))
+                .bajoElMinimo(StockCalculator.estaBajoElMinimo(stock, insumo.getMinimo()))
+                .proximoVencimiento(proximoVencimiento)
+                .costoUnitarioReferencia(insumo.getCostoUnitarioReferencia())
+                .activo(insumo.isActivo())
+                .build();
+    }
+
+    /** Color y palabra, siempre juntos (regla 2 de CLAUDE.md). */
+    public static String etiquetaDe(EstadoStock estado) {
+        return switch (estado) {
+            case BIEN -> "Bien";
+            case QUEDA_POCO -> "Queda poco";
+            case STOCK_BAJO -> "Stock bajo";
+        };
+    }
+
+    public InsumoFrecuenteDTO aFrecuente(InsumoService.Frecuente frecuente) {
+        Insumo insumo = frecuente.insumo();
+        return InsumoFrecuenteDTO.builder()
+                .id(insumo.getId())
+                .codigo(insumo.getCodigo())
+                .nombre(insumo.getNombre())
+                .unidad(insumo.getUnidad())
+                .cantidadesFrecuentes(frecuente.cantidadesFrecuentes())
+                .build();
+    }
+
+    // --- lote ---------------------------------------------------------------
+
+    public LoteResponseDTO aLote(Lote lote, int diasAviso) {
+        LocalDate hoy = hoy();
+        return LoteResponseDTO.builder()
+                .id(lote.getId())
+                .codigo(lote.getCodigo())
+                .insumoId(lote.getInsumo().getId())
+                .insumoNombre(lote.getInsumo().getNombre())
+                .unidad(lote.getInsumo().getUnidad())
+                .cantidadInicial(lote.getCantidadInicial())
+                .cantidadRestante(lote.getCantidadRestante())
+                .fechaVencimiento(lote.getFechaVencimiento())
+                .fechaRegistro(lote.getFechaRegistro())
+                .diasParaVencer(FechasUtil.diasParaVencer(lote.getFechaVencimiento(), hoy))
+                .etiqueta(FechasUtil.etiquetaVencimiento(lote.getFechaVencimiento(), hoy))
+                .nivel(FechasUtil.nivelVencimiento(lote.getFechaVencimiento(), hoy, diasAviso).name())
+                .estado(lote.getEstado())
+                .costoTotal(lote.getCostoTotal())
+                .build();
+    }
+
+    public List<LoteResponseDTO> aLotes(List<Lote> lotes, int diasAviso) {
+        return lotes.stream().map(l -> aLote(l, diasAviso)).toList();
+    }
+
+    // --- movimiento ---------------------------------------------------------
+
+    public MovimientoResponseDTO aMovimiento(Movimiento movimiento) {
+        return MovimientoResponseDTO.builder()
+                .id(movimiento.getId())
+                .tipo(movimiento.getTipo())
+                .esEntrada(movimiento.getTipo().esEntrada())
+                .insumoId(movimiento.getInsumo().getId())
+                .insumoNombre(movimiento.getInsumo().getNombre())
+                .unidad(movimiento.getInsumo().getUnidad())
+                .loteId(movimiento.getLote() == null ? null : movimiento.getLote().getId())
+                .loteCodigo(movimiento.getLote() == null ? null : movimiento.getLote().getCodigo())
+                .cantidad(movimiento.getCantidad())
+                .valorizado(movimiento.getValorizado())
+                .usuario(movimiento.getUsuario() == null ? null : movimiento.getUsuario().getUsername())
+                .alertaOrigenId(movimiento.getAlertaOrigen() == null
+                        ? null : movimiento.getAlertaOrigen().getId())
+                .fecha(movimiento.getFecha())
+                .nota(movimiento.getNota())
+                .build();
+    }
+
+    public List<MovimientoResponseDTO> aMovimientos(List<Movimiento> movimientos) {
+        return movimientos.stream().map(this::aMovimiento).toList();
+    }
+
+    // --- alerta -------------------------------------------------------------
+
+    public AlertaResponseDTO aAlerta(Alerta alerta, int diasAviso) {
+        LocalDate hoy = hoy();
+        Lote lote = alerta.getLote();
+
+        return AlertaResponseDTO.builder()
+                .id(alerta.getId())
+                .tipo(alerta.getTipo())
+                .estado(alerta.getEstado())
+                .mensaje(alerta.getMensaje())
+                .leida(alerta.isLeida())
+                .insumoId(alerta.getInsumo().getId())
+                .insumoNombre(alerta.getInsumo().getNombre())
+                .loteId(lote == null ? null : lote.getId())
+                .loteCodigo(lote == null ? null : lote.getCodigo())
+                .cantidad(lote == null ? null : lote.getCantidadRestante())
+                .unidad(alerta.getInsumo().getUnidad().name())
+                .fechaVencimiento(lote == null ? null : lote.getFechaVencimiento())
+                .etiqueta(lote == null
+                        ? null : FechasUtil.etiquetaVencimiento(lote.getFechaVencimiento(), hoy))
+                .nivel(lote == null
+                        ? null : FechasUtil.nivelVencimiento(lote.getFechaVencimiento(), hoy, diasAviso).name())
+                .createdAt(alerta.getCreatedAt())
+                .fechaResolucion(alerta.getFechaResolucion())
+                .acciones(accionesDe(alerta))
+                .build();
+    }
+
+    /**
+     * Los botones de la tarjeta. "Agregar a compras" solo navega a la sección
+     * Compras (D20, D22): la lista se deriva sola de estar bajo el mínimo, así
+     * que no hay nada que marcar.
+     */
+    private static List<String> accionesDe(Alerta alerta) {
+        if (!alerta.estaActiva()) {
+            return List.of();
+        }
+        List<String> acciones = new ArrayList<>();
+        if (alerta.getTipo() == TipoAlerta.STOCK_BAJO) {
+            acciones.add("AGREGAR_A_COMPRAS");
+        } else {
+            acciones.add("YA_LA_USE");
+            acciones.add("SE_MALOGRO");
+        }
+        return acciones;
+    }
+
+    // --- usuario e historial -------------------------------------------------
+
+    public UsuarioResponseDTO aUsuario(Usuario usuario) {
+        return UsuarioResponseDTO.builder()
+                .id(usuario.getId())
+                .username(usuario.getUsername())
+                .nombre("%s %s".formatted(usuario.getFirstName(), usuario.getLastName()).trim())
+                .email(usuario.getEmail())
+                .role(usuario.getRole())
+                .rolEtiqueta(usuario.getRole().etiqueta())
+                .enabled(usuario.isEnabled())
+                .build();
+    }
+
+    public CambioResponseDTO aCambio(CambioRegistro cambio) {
+        return CambioResponseDTO.builder()
+                .id(cambio.getId())
+                .fecha(cambio.getFecha())
+                .usuario(cambio.getUsuario() == null ? null : cambio.getUsuario().getUsername())
+                .tipoEntidad(cambio.getTipoEntidad())
+                .entidadId(cambio.getEntidadId())
+                .entidadCodigo(cambio.getEntidadCodigo())
+                .tipoCambio(cambio.getTipoCambio())
+                .campo(cambio.getCampo())
+                .valorAnterior(cambio.getValorAnterior())
+                .valorNuevo(cambio.getValorNuevo())
+                .build();
+    }
+}

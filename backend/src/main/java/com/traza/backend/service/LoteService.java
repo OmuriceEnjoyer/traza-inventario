@@ -182,6 +182,18 @@ public class LoteService {
         return loteRepository.porVencer(empresaId).stream().limit(limite).toList();
     }
 
+    /** El vencimiento mas cercano de cada insumo, para la tabla de Stock. */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, LocalDate> proximoVencimientoPorInsumo(Long empresaId) {
+        java.util.Map<Long, LocalDate> proximos = new java.util.HashMap<>();
+        // porVencer() ya viene ordenado por fecha ascendente: el primero de cada
+        // insumo es el que vence antes.
+        for (Lote lote : loteRepository.porVencer(empresaId)) {
+            proximos.putIfAbsent(lote.getInsumo().getId(), lote.getFechaVencimiento());
+        }
+        return proximos;
+    }
+
     @Transactional(readOnly = true)
     public String etiquetaDe(Lote lote) {
         return FechasUtil.etiquetaVencimiento(lote.getFechaVencimiento(), LocalDate.now(clock));

@@ -85,6 +85,19 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
                              @Param("desde") LocalDateTime desde,
                              @Param("hasta") LocalDateTime hasta);
 
+    /** Los que entran en la ventana de aviso: el proceso diario les crea la alerta (D18). */
+    @Query("""
+        SELECT l FROM Lote l
+        WHERE l.empresa.id = :empresaId
+          AND l.estado = com.traza.backend.entity.EstadoLote.VIGENTE
+          AND l.fechaVencimiento IS NOT NULL
+          AND l.fechaVencimiento >= :hoy AND l.fechaVencimiento <= :hasta
+        ORDER BY l.fechaVencimiento ASC
+    """)
+    List<Lote> vigentesQueVencenHasta(@Param("empresaId") Long empresaId,
+                                      @Param("hoy") LocalDate hoy,
+                                      @Param("hasta") LocalDate hasta);
+
     /** Todos los lotes de la empresa: vida útil y compra típica de D24. */
     List<Lote> findByEmpresaId(Long empresaId);
 }

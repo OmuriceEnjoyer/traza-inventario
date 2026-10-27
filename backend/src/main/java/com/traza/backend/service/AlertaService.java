@@ -75,6 +75,22 @@ public class AlertaService {
         return alertaRepository.save(alerta);
     }
 
+    // --- consulta ----------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Alerta obtener(Long id, Long empresaId) {
+        return alertaRepository.findByIdAndEmpresaId(id, empresaId)
+                .orElseThrow(() -> new com.traza.backend.exception.ResourceNotFoundException(
+                        "Alerta con id=" + id + " no encontrada en su empresa"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Alerta> listar(Long empresaId, EstadoAlerta estado) {
+        return estado == null
+                ? alertaRepository.findByEmpresaIdOrderByCreatedAtDesc(empresaId)
+                : alertaRepository.findByEmpresaIdAndEstadoOrderByCreatedAtDesc(empresaId, estado);
+    }
+
     // --- cierre ------------------------------------------------------------
 
     /**

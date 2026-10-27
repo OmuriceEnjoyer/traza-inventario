@@ -1,11 +1,13 @@
 package com.traza.backend.service;
 
 import com.traza.backend.entity.*;
+import com.traza.backend.event.StockChangedEvent;
 import com.traza.backend.exception.BadRequestException;
 import com.traza.backend.exception.InsufficientStockException;
 import com.traza.backend.repository.LoteRepository;
 import com.traza.backend.repository.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ public class MovimientoService {
     private final MovimientoRepository movimientoRepository;
     private final LoteRepository loteRepository;
     private final AlertaService alertaService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     // --- uso ---------------------------------------------------------------
@@ -248,6 +251,8 @@ public class MovimientoService {
                     usuario, ahora);
         }
         loteRepository.save(lote);
+        // El listener revisa si el insumo cruzo su minimo, con esta misma marca.
+        eventPublisher.publishEvent(new StockChangedEvent(lote.getInsumo(), usuario, ahora));
         return movimiento;
     }
 
