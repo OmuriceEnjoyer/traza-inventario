@@ -157,16 +157,12 @@ public class LoteService {
     @Transactional
     public void eliminar(Long id, Usuario usuario) {
         Lote lote = obtener(id, usuario.getEmpresa().getId());
-        if (movimientoRepository.existsByLoteId(lote.getId())) {
-            boolean soloLaCompra = movimientoRepository.findByEmpresaIdOrderByFechaDesc(
-                            lote.getEmpresa().getId()).stream()
-                    .filter(m -> m.getLote() != null && m.getLote().getId().equals(lote.getId()))
-                    .allMatch(m -> m.getTipo() == TipoMovimiento.COMPRA);
-            if (!soloLaCompra) {
-                throw new ConflictException(
-                        "No se puede eliminar el lote %s porque ya tiene usos registrados"
-                                .formatted(lote.codigoVisible()));
-            }
+        // Solo se puede borrar un lote que no se haya tocado: su propia COMPRA
+        // no cuenta, cualquier otro movimiento si.
+        if (movimientoRepository.existsByLoteIdAndTipoNot(lote.getId(), TipoMovimiento.COMPRA)) {
+            throw new ConflictException(
+                    "No se puede eliminar el lote %s porque ya tiene usos registrados"
+                            .formatted(lote.codigoVisible()));
         }
         historialService.registrarEliminacion(TipoEntidad.LOTE, lote.getId(), lote.getCodigo(),
                 lote.getEmpresa(), usuario, lote.getInsumo().getNombre());

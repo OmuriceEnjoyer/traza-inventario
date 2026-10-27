@@ -7,21 +7,33 @@ import com.traza.backend.exception.ResourceNotFoundException;
 import com.traza.backend.repository.EmpresaRepository;
 import com.traza.backend.repository.InsumoRepository;
 import com.traza.backend.repository.LoteRepository;
+import com.traza.backend.repository.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class InsumoService {
 
+    /** Ventana para "los mas usados" de la pantalla de 3 toques. */
+    private static final int DIAS_FRECUENTES = 30;
+    private static final int CANTIDADES_FRECUENTES = 3;
+
     private final InsumoRepository insumoRepository;
     private final LoteRepository loteRepository;
+    private final MovimientoRepository movimientoRepository;
     private final EmpresaRepository empresaRepository;
     private final HistorialService historialService;
+    private final Clock clock;
 
     @Transactional
     public Insumo crear(String nombre, Unidad unidad, BigDecimal minimo,
@@ -110,5 +122,67 @@ public class InsumoService {
     @Transactional(readOnly = true)
     public List<Insumo> activosDe(Long empresaId) {
         return insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(empresaId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Insumo> buscar(Long empresaId, String texto) {
+        if (texto == null || texto.isBlank()) {
+            return activosDe(empresaId);
+        }
+        return insumoRepository.buscar(empresaId, texto.trim());
+    }
+
+    /** Detalle de un insumo con sus lotes y sus ultimos movimientos. */
+    @Transactional(readOnly = true)
+    public Detalle detalleDe(Long id, Long empresaId) {
+        Insumo insumo = obtener(id, empresaId);
+        return new Detalle(
+                insumo,
+                loteRepository.findByInsumoIdOrderByFechaVencimientoAsc(insumo.getId()),
+                movimientoRepository.findTop20ByInsumoIdOrderByFechaDesc(insumo.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Lote> lotesDe(Long id, Long empresaId, EstadoLote estado) {
+        Insumo insumo = obtener(id, empresaId);
+        return estado == null
+                ? loteRepository.findByInsumoIdOrderByFechaVencimientoAsc(insumo.getId())
+                : loteRepository.findByInsumoIdAndEstadoOrderByFechaVencimientoAsc(insumo.getId(), estado);
+    }
+
+    /**
+     * Los insumos que alimentan la pantalla de 3 toques: los mas movidos de los
+     * ultimos 30 dias primero, cada uno con las 3 cantidades de compra que mas
+     * se repiten. El que nunca se ha tocado va al final, por nombre.
+     */
+    @Transactional(readOnly = true)
+    public List<Frecuente> frecuentes(Long empresaId, int limite) {
+        LocalDateTime desde = LocalDateTime.now(clock).minusDays(DIAS_FRECUENTES);
+
+        Map<Long, Long> usosPorInsumo = new LinkedHashMap<>();
+        for (Object[] fila : movimientoRepository.masUsadosDesde(empresaId, desde)) {
+            usosPorInsumo.put((Long) fila[0], (Long) fila[1]);
+        }
+
+        return activosDe(empresaId).stream()
+                .sorted(Comparator
+                        .comparingLong((Insumo i) -> -usosPorInsumo.getOrDefault(i.getId(), 0L))
+                        .thenComparing(Insumo::getNombre))
+                .limit(limite)
+                .map(i -> new Frecuente(i, cantidadesFrecuentesDe(i)))
+                .toList();
+    }
+
+    private List<BigDecimal> cantidadesFrecuentesDe(Insumo insumo) {
+        return movimientoRepository.cantidadesDeCompraFrecuentes(insumo.getId()).stream()
+                .map(fila -> (BigDecimal) fila[0])
+                .limit(CANTIDADES_FRECUENTES)
+                .toList();
+    }
+
+    public record Detalle(Insumo insumo, List<Lote> lotes, List<Movimiento> ultimosMovimientos) {
+    }
+
+    public record Frecuente(Insumo insumo, List<BigDecimal> cantidadesFrecuentes) {
     }
 }

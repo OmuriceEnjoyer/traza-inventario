@@ -20,12 +20,41 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
 
     boolean existsByLoteId(Long loteId);
 
+    /** Un lote solo se puede borrar si no tiene mas que su propia COMPRA. */
+    boolean existsByLoteIdAndTipoNot(Long loteId, TipoMovimiento tipo);
+
+    List<Movimiento> findTop20ByInsumoIdOrderByFechaDesc(Long insumoId);
+
+    List<Movimiento> findByEmpresaIdAndInsumoIdOrderByFechaDesc(Long empresaId, Long insumoId);
+
     /** Movimientos de un tipo en una ventana: la base de D23 (consumo) y D25 (mermas). */
     List<Movimiento> findByEmpresaIdAndTipoAndFechaBetween(
             Long empresaId, TipoMovimiento tipo, LocalDateTime desde, LocalDateTime hasta);
 
     List<Movimiento> findByEmpresaIdAndTipoInAndFechaBetween(
             Long empresaId, List<TipoMovimiento> tipos, LocalDateTime desde, LocalDateTime hasta);
+
+    /** Los mas usados primero: columna 1 de la pantalla de 3 toques. */
+    @Query("""
+        SELECT m.insumo.id, COUNT(m)
+        FROM Movimiento m
+        WHERE m.empresa.id = :empresaId AND m.fecha >= :desde
+        GROUP BY m.insumo.id
+        ORDER BY COUNT(m) DESC
+    """)
+    List<Object[]> masUsadosDesde(@Param("empresaId") Long empresaId,
+                                  @Param("desde") LocalDateTime desde);
+
+    /** Las cantidades de compra mas repetidas: columna 2 de esa misma pantalla. */
+    @Query("""
+        SELECT m.cantidad, COUNT(m)
+        FROM Movimiento m
+        WHERE m.insumo.id = :insumoId
+          AND m.tipo = com.traza.backend.entity.TipoMovimiento.COMPRA
+        GROUP BY m.cantidad
+        ORDER BY COUNT(m) DESC, m.cantidad ASC
+    """)
+    List<Object[]> cantidadesDeCompraFrecuentes(@Param("insumoId") Long insumoId);
 
     /** Primer movimiento de cada insumo: fija los dias observados de D23. */
     @Query("""

@@ -35,12 +35,17 @@ public class MovimientoService {
 
     // --- uso ---------------------------------------------------------------
 
+    public List<Movimiento> registrarUso(Insumo insumo, BigDecimal cantidad, Usuario usuario) {
+        return registrarUso(insumo, cantidad, usuario, null);
+    }
+
     /**
      * Consume una cantidad del insumo repartiéndola entre sus lotes por FEFO:
      * primero lo que vence antes. Graba un movimiento por cada lote tocado.
      */
     @Transactional
-    public List<Movimiento> registrarUso(Insumo insumo, BigDecimal cantidad, Usuario usuario) {
+    public List<Movimiento> registrarUso(Insumo insumo, BigDecimal cantidad,
+                                         Usuario usuario, Alerta alertaOrigen) {
         exigirPositiva(cantidad);
         LocalDateTime ahora = LocalDateTime.now(clock);
         LocalDate hoy = ahora.toLocalDate();
@@ -62,16 +67,22 @@ public class MovimientoService {
                 break;
             }
             BigDecimal deEsteLote = porCubrir.min(lote.getCantidadRestante());
-            movimientos.add(descontarDelLote(lote, deEsteLote, TipoMovimiento.USO, usuario, ahora, null));
+            movimientos.add(descontarDelLote(lote, deEsteLote, TipoMovimiento.USO,
+                    usuario, ahora, null, alertaOrigen));
             porCubrir = porCubrir.subtract(deEsteLote);
         }
 
         return movimientos;
     }
 
+    public Movimiento registrarUsoDeLote(Lote lote, BigDecimal cantidad, Usuario usuario) {
+        return registrarUsoDeLote(lote, cantidad, usuario, null);
+    }
+
     /** "Ya la usé" sobre un lote concreto, sin pasar por FEFO. */
     @Transactional
-    public Movimiento registrarUsoDeLote(Lote lote, BigDecimal cantidad, Usuario usuario) {
+    public Movimiento registrarUsoDeLote(Lote lote, BigDecimal cantidad,
+                                         Usuario usuario, Alerta alertaOrigen) {
         exigirVigente(lote, "usar");
         BigDecimal aUsar = cantidad == null ? lote.getCantidadRestante() : cantidad;
         exigirPositiva(aUsar);
@@ -80,10 +91,14 @@ public class MovimientoService {
                     lote.getInsumo().getNombre(), lote.getInsumo().getUnidad(), lote.getCantidadRestante());
         }
         return descontarDelLote(lote, aUsar, TipoMovimiento.USO, usuario,
-                LocalDateTime.now(clock), null);
+                LocalDateTime.now(clock), null, alertaOrigen);
     }
 
     // --- merma -------------------------------------------------------------
+
+    public Movimiento registrarMerma(Lote lote, BigDecimal cantidad, String motivo, Usuario usuario) {
+        return registrarMerma(lote, cantidad, motivo, usuario, null);
+    }
 
     /**
      * "Se malogró". Siempre sobre un lote concreto, nunca por FEFO: el usuario
@@ -95,7 +110,8 @@ public class MovimientoService {
      * contarla dos veces (D17, D30). Devuelve {@code null} en ese caso.
      */
     @Transactional
-    public Movimiento registrarMerma(Lote lote, BigDecimal cantidad, String motivo, Usuario usuario) {
+    public Movimiento registrarMerma(Lote lote, BigDecimal cantidad, String motivo,
+                                     Usuario usuario, Alerta alertaOrigen) {
         if (lote.estaCerrado()) {
             return null;
         }
@@ -106,7 +122,49 @@ public class MovimientoService {
                     lote.getInsumo().getNombre(), lote.getInsumo().getUnidad(), lote.getCantidadRestante());
         }
         return descontarDelLote(lote, aMermar, TipoMovimiento.MERMA, usuario,
-                LocalDateTime.now(clock), motivo);
+                LocalDateTime.now(clock), motivo, alertaOrigen);
+    }
+
+    // --- acciones de un toque desde el panel de Alertas ---------------------
+
+    /**
+     * "Ya la usé" desde una alerta. El movimiento y la resolución de la alerta
+     * comparten marca de tiempo (D14), y la alerta se cierra aunque el lote no
+     * llegue a cero: el usuario ya respondió al aviso.
+     */
+    @Transactional
+    public ResultadoAccion resolverUsando(Alerta alerta, BigDecimal cantidad, Usuario usuario) {
+        Lote lote = exigirLoteDeLaAlerta(alerta, "Ya la usé");
+        Movimiento movimiento = registrarUsoDeLote(lote, cantidad, usuario, alerta);
+        alertaService.resolver(alerta, EstadoAlerta.RESUELTA_USADA, usuario, movimiento.getFecha());
+        return new ResultadoAccion(movimiento, true);
+    }
+
+    /**
+     * "Se malogró" desde una alerta. Si el lote ya estaba cerrado —el caso más
+     * frecuente, porque la alerta de vencido ofrece este botón— la pérdida ya
+     * se contó al vencer (D30): solo se cierra la alerta.
+     */
+    @Transactional
+    public ResultadoAccion resolverMermando(Alerta alerta, BigDecimal cantidad, Usuario usuario) {
+        Lote lote = exigirLoteDeLaAlerta(alerta, "Se malogró");
+        Movimiento movimiento = registrarMerma(lote, cantidad, "se malogró", usuario, alerta);
+        LocalDateTime ahora = movimiento != null ? movimiento.getFecha() : LocalDateTime.now(clock);
+        alertaService.resolver(alerta, EstadoAlerta.RESUELTA_MERMA, usuario, ahora);
+        return new ResultadoAccion(movimiento, movimiento != null);
+    }
+
+    private static Lote exigirLoteDeLaAlerta(Alerta alerta, String accion) {
+        if (alerta.getLote() == null) {
+            throw new BadRequestException(
+                    "\"%s\" solo aplica a una alerta de vencimiento, que apunta a un lote concreto"
+                            .formatted(accion));
+        }
+        return alerta.getLote();
+    }
+
+    /** @param movimientoCreado false cuando el lote ya estaba cerrado (D30) */
+    public record ResultadoAccion(Movimiento movimiento, boolean movimientoCreado) {
     }
 
     // --- compra y ajustes ---------------------------------------------------
@@ -162,7 +220,8 @@ public class MovimientoService {
     // --- interno ------------------------------------------------------------
 
     private Movimiento descontarDelLote(Lote lote, BigDecimal cantidad, TipoMovimiento tipo,
-                                        Usuario usuario, LocalDateTime ahora, String nota) {
+                                        Usuario usuario, LocalDateTime ahora, String nota,
+                                        Alerta alertaOrigen) {
         Movimiento movimiento = movimientoRepository.save(Movimiento.builder()
                 .empresa(lote.getEmpresa())
                 .insumo(lote.getInsumo())
@@ -171,6 +230,7 @@ public class MovimientoService {
                 .cantidad(cantidad)
                 .valorizado(lote.valorizar(cantidad))
                 .usuario(usuario)
+                .alertaOrigen(alertaOrigen)
                 .fecha(ahora)
                 .nota(nota)
                 .build());

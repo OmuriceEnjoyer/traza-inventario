@@ -85,6 +85,22 @@ public class HistorialService {
         return cambioRepository.findByEmpresaIdOrderByFechaDesc(empresaId);
     }
 
+    /**
+     * Vista general del dueño, con los filtros de la pantalla. Se filtra en
+     * memoria a proposito: un restaurante pequeño tiene cientos de filas de
+     * historial, no millones, y asi no hay cuatro consultas casi iguales.
+     */
+    @Transactional(readOnly = true)
+    public List<CambioRegistro> buscar(Long empresaId, TipoEntidad tipoEntidad, Long entidadId,
+                                       LocalDate desde, LocalDate hasta) {
+        return cambioRepository.findByEmpresaIdOrderByFechaDesc(empresaId).stream()
+                .filter(c -> tipoEntidad == null || c.getTipoEntidad() == tipoEntidad)
+                .filter(c -> entidadId == null || entidadId.equals(c.getEntidadId()))
+                .filter(c -> desde == null || !c.getFecha().toLocalDate().isBefore(desde))
+                .filter(c -> hasta == null || !c.getFecha().toLocalDate().isAfter(hasta))
+                .toList();
+    }
+
     // --- formateo de valores para mostrar ----------------------------------
 
     public static String formatear(Object valor) {

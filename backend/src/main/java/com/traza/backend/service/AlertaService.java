@@ -91,6 +91,33 @@ public class AlertaService {
         alertaRepository.saveAll(activas);
     }
 
+    /**
+     * Cierra UNA alerta con su resultado. La marca de tiempo la da quien llama,
+     * para que coincida con la del movimiento que la resolvió (D14).
+     */
+    @Transactional
+    public Alerta resolver(Alerta alerta, EstadoAlerta resultado, Usuario usuario, LocalDateTime ahora) {
+        alerta.resolver(resultado, usuario, ahora);
+        return alertaRepository.save(alerta);
+    }
+
+    /**
+     * "Descartar" desde el panel: la alerta pasa a DESCARTADA pero
+     * <strong>no se borra</strong>. Borrarla en duro rompería el historial y
+     * las cifras que miran alertas pasadas, y haría imposible distinguir "la
+     * descarté" de "nunca existió".
+     */
+    @Transactional
+    public Alerta descartar(Alerta alerta, Usuario usuario, LocalDateTime ahora) {
+        return resolver(alerta, EstadoAlerta.DESCARTADA, usuario, ahora);
+    }
+
+    @Transactional
+    public Alerta marcarLeida(Alerta alerta, LocalDateTime ahora) {
+        alerta.marcarComoLeida(ahora);
+        return alertaRepository.save(alerta);
+    }
+
     /** El lote venció sin que nadie tocara su alerta. */
     @Transactional
     public void expirarAlertasDeLote(Lote lote, LocalDateTime ahora) {
