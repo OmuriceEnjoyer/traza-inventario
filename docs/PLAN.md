@@ -614,7 +614,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 >
 > **Las 12 pruebas de integración encontraron un bug que las de mocks no podían ver:** `LazyInitializationException` al armar los DTO fuera de la transacción (las `@ManyToOne` son LAZY y `open-in-view` está desactivado). Listar alertas, listar movimientos y registrar una merma devolvían 500. Arreglado con `@EntityGraph` y `JOIN FETCH`.
 >
-> ⚠️ En la máquina de Rafael esas 12 **se saltan**: Docker Desktop 29.3.0 no se entiende con Testcontainers 1.21.2 (ver `CLAUDE.local.md`). Se verificaron apuntándolas a la base de `docker compose`, y el CI tiene un paso que falla si se saltaran allí.
+> Las 12 **corren en local y en CI**. Hizo falta fijar `api.version=1.44` en `backend/src/test/resources/docker-java.properties`: Docker 29 exige API ≥ 1.44, docker-java negociaba una más antigua y el daemon respondía 400 a `/info`. Y el contenedor pasó a ser **singleton**, porque con `@Container` Testcontainers lo paraba al acabar cada clase mientras Spring reutilizaba el contexto, dejando a la segunda clase apuntando a un contenedor muerto. El CI conserva el paso que falla si aparecieran como saltadas.
 
 **Cómo probarlo:** recorrer el flujo completo por Postman — registrar restaurante → crear insumo → crear lote que vence mañana → forzar el proceso de alertas → ver la alerta → POST `/alertas/{id}/usada` → comprobar que el stock bajó y la alerta quedó `RESUELTA_USADA`; registrar una merma y comprobar que aparece en `/compras/resumen` → `botado`, y que con token de encargado los montos vienen en `null`.
 
