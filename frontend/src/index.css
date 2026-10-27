@@ -1,1 +1,75 @@
 @import "tailwindcss";
+
+/*
+ * Paleta del prototipo (PLAN §2.10). Nada de azul/slate: eso era EasyMype.
+ *
+ * Los tokens viven solo aquí; ningún componente escribe un color suelto. Las
+ * tres variantes del acento existen por contraste, no por capricho: el
+ * terracota del prototipo no llega a 4.5:1 ni con blanco encima ni como texto
+ * sobre la barra oscura, así que se usa una más oscura para fondos con texto
+ * blanco y una más clara para texto sobre tinta.
+ */
+@theme {
+  --color-fondo: #f2ede6;
+  --color-superficie: #ffffff;
+
+  --color-tinta: #2b2018;
+  --color-tinta-sue: #6b5d52;
+
+  --color-acento: #cb6843;
+  --color-acento-fuerte: #b45532;
+  --color-acento-claro: #d37f5f;
+
+  --color-verde: #4e7a5e;
+  --color-ambar: #e0a82e;
+  --color-rojo: #c0503a;
+
+  /* Fondos tenues de las filas de "Vence primero". El texto encima va en
+     tinta, nunca en blanco. */
+  --color-rojo-sue: #f7e2dd;
+  --color-ambar-sue: #faefd3;
+  --color-verde-sue: #e4ede6;
+
+  --color-borde: #e3d9cd;
+
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-tarjeta: 0.875rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-fondo);
+  }
+
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    /* Nada de scroll horizontal, ni a 375 px. */
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+
+  /* Que se vea dónde está el foco, para quien navega con teclado. */
+  :focus-visible {
+    outline: 2px solid var(--color-acento-fuerte);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /*
+   * Área mínima de toque. El prototipo está pensado para tablet y celular en
+   * una cocina: 44 px es el mínimo que se acierta con el pulgar (regla 4).
+   */
+  .toque {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

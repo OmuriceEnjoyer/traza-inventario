@@ -1,22 +1,30 @@
 import type { ReactNode } from 'react';
 
+/** El color acompaña al número, pero la etiqueta debajo siempre dice qué es. */
+export type TonoStat = 'rojo' | 'ambar' | 'verde' | 'neutro';
+
+const TONOS: Record<TonoStat, string> = {
+  rojo: 'text-rojo',
+  ambar: 'text-ambar',
+  verde: 'text-verde',
+  neutro: 'text-tinta',
+};
+
 interface StatCardProps {
-  title: string;
-  value: string | number;
-  icon: ReactNode;
-  colorClass?: string;
-  subtitle?: string;
+  valor: number | string;
+  etiqueta: string;
+  tono?: TonoStat;
+  icono?: ReactNode;
 }
 
-export function StatCard({ title, value, icon, colorClass = 'text-blue-600', subtitle }: StatCardProps) {
+export function StatCard({ valor, etiqueta, tono = 'neutro', icono }: StatCardProps) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <span className="text-sm font-medium text-slate-500">{title}</span>
-        <span className={colorClass}>{icon}</span>
+    <div className="rounded-tarjeta border border-borde bg-superficie p-4 md:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className={`font-display text-3xl font-bold md:text-4xl ${TONOS[tono]}`}>{valor}</p>
+        {icono && <span className={TONOS[tono]}>{icono}</span>}
       </div>
-      <p className="text-3xl font-bold text-slate-900">{value}</p>
-      {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
+      <p className="mt-1 text-sm text-tinta-sue">{etiqueta}</p>
     </div>
   );
 }

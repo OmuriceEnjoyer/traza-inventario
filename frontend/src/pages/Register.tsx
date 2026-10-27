@@ -49,65 +49,65 @@ export function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 w-full max-w-md p-8">
+    <div className="min-h-screen bg-fondo flex items-center justify-center p-4">
+      <div className="bg-superficie rounded-2xl shadow-none border border-borde w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-slate-900">Traza</h1>
-          <p className="text-slate-500 text-sm mt-1">Crea la cuenta de tu restaurante</p>
+          <h1 className="font-display text-3xl font-bold text-tinta">Traza</h1>
+          <p className="text-tinta-sue text-sm mt-1">Crea la cuenta de tu restaurante</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Tu nombre completo</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Tu nombre completo</label>
             <input
               {...register('nombre')}
               type="text"
               placeholder="Rafael Castillo"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte"
             />
-            {errors.nombre && <p className="text-red-500 text-xs mt-1">{errors.nombre.message}</p>}
+            {errors.nombre && <p className="text-rojo text-xs mt-1">{errors.nombre.message}</p>}
             {usernamePreview.length > 0 && (
-              <p className="text-xs text-slate-400 mt-1">
-                Tu usuario de acceso será: <span className="font-mono font-semibold text-slate-600">{usernamePreview}</span>
+              <p className="text-xs text-tinta-sue mt-1">
+                Tu usuario de acceso será: <span className="font-mono font-semibold text-tinta">{usernamePreview}</span>
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Email</label>
             <input
               {...register('email')}
               type="email"
               placeholder="tu@email.com"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte"
             />
-            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
+            {errors.email && <p className="text-rojo text-xs mt-1">{errors.email.message}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Contraseña</label>
             <input
               {...register('password')}
               type="password"
               placeholder="••••••••"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte"
             />
-            {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
+            {errors.password && <p className="text-rojo text-xs mt-1">{errors.password.message}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nombre de tu restaurante</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Nombre de tu restaurante</label>
             <input
               {...register('empresaNombre')}
               type="text"
               placeholder="Pollería El Buen Sabor"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte"
             />
-            {errors.empresaNombre && <p className="text-red-500 text-xs mt-1">{errors.empresaNombre.message}</p>}
+            {errors.empresaNombre && <p className="text-rojo text-xs mt-1">{errors.empresaNombre.message}</p>}
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg">
+            <div className="bg-rojo-sue border border-rojo/30 text-tinta text-sm px-3 py-2 rounded-lg">
               {error}
             </div>
           )}
@@ -115,15 +115,15 @@ export function Register() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="toque w-full rounded-xl bg-verde px-4 text-sm font-semibold text-superficie transition-colors hover:bg-verde/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? 'Creando cuenta...' : 'Crear cuenta'}
           </button>
         </form>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
+        <p className="text-center text-sm text-tinta-sue mt-6">
           ¿Ya tienes cuenta?{' '}
-          <Link to="/login" className="text-blue-600 hover:underline font-medium">
+          <Link to="/login" className="text-acento-fuerte hover:underline font-medium">
             Inicia sesión
           </Link>
         </p>

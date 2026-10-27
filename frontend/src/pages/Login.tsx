@@ -33,40 +33,40 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 w-full max-w-md p-8">
+    <div className="min-h-screen bg-fondo flex items-center justify-center p-4">
+      <div className="bg-superficie rounded-2xl shadow-none border border-borde w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-slate-900">Traza</h1>
-          <p className="text-slate-500 text-sm mt-1">Entra a tu restaurante</p>
+          <h1 className="font-display text-3xl font-bold text-tinta">Traza</h1>
+          <p className="text-tinta-sue text-sm mt-1">Entra a tu restaurante</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Usuario</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Usuario</label>
             <input
               {...register('username')}
               type="text"
               placeholder="tu_usuario"
               autoComplete="username"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte focus:border-transparent"
             />
-            {errors.username && <p className="text-red-500 text-xs mt-1">{errors.username.message}</p>}
+            {errors.username && <p className="text-rojo text-xs mt-1">{errors.username.message}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
+            <label className="block text-sm font-medium text-tinta mb-1">Contraseña</label>
             <input
               {...register('password')}
               type="password"
               placeholder="••••••••"
               autoComplete="current-password"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-borde rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-acento-fuerte focus:border-transparent"
             />
-            {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
+            {errors.password && <p className="text-rojo text-xs mt-1">{errors.password.message}</p>}
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg">
+            <div className="bg-rojo-sue border border-rojo/30 text-tinta text-sm px-3 py-2 rounded-lg">
               {error}
             </div>
           )}
@@ -74,15 +74,15 @@ export function Login() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="toque w-full rounded-xl bg-verde px-4 text-sm font-semibold text-superficie transition-colors hover:bg-verde/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </button>
         </form>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
+        <p className="text-center text-sm text-tinta-sue mt-6">
           ¿Todavía no tienes cuenta?{' '}
-          <Link to="/registro" className="text-blue-600 hover:underline font-medium">
+          <Link to="/registro" className="text-acento-fuerte hover:underline font-medium">
             Regístrate
           </Link>
         </p>

@@ -8,7 +8,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 export function EnConstruccion({ seccion }: { seccion: string }) {
   return (
     <div>
-      <PageHeader title={seccion} description="Esta pantalla todavia no esta hecha." />
+      <PageHeader title={seccion} ayuda="Esta pantalla todavía no está hecha." />
       <EmptyState
         message="Aun no hay nada por aqui"
         description="La sesion ya funciona. Esta seccion se construye en las proximas fases."
