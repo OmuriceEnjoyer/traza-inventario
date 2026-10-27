@@ -61,7 +61,7 @@ public class ResumenComprasService {
         PerdidasCalculator.Perdidas botado = perdidas(empresaId, ahora);
 
         // D27: sin montos en soles para el encargado.
-        boolean veMontos = usuario.getRole() == Role.ADMIN;
+        boolean veMontos = usuario.getRole().esDuenio();
         return new ResumenCompras(cobertura, compraDeMas, botado, veMontos);
     }
 

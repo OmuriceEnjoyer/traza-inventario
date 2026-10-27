@@ -58,7 +58,7 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
-                .role(Role.ADMIN)
+                .role(Role.DUENO)
                 .empresa(empresa)
                 .enabled(true)
                 .build();

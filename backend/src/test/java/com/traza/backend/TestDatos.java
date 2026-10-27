@@ -43,7 +43,7 @@ public final class TestDatos {
         return Usuario.builder()
                 .id(1L).username("rafael").email("rafael@buensabor.pe")
                 .passwordHash("x").firstName("Rafael").lastName("Castillo")
-                .role(Role.ADMIN).enabled(true).empresa(empresa)
+                .role(Role.DUENO).enabled(true).empresa(empresa)
                 .build();
     }
 
@@ -51,7 +51,7 @@ public final class TestDatos {
         return Usuario.builder()
                 .id(2L).username("encargado").email("encargado@buensabor.pe")
                 .passwordHash("x").firstName("Ana").lastName("Quispe")
-                .role(Role.USER).enabled(true).empresa(empresa)
+                .role(Role.ENCARGADO).enabled(true).empresa(empresa)
                 .build();
     }
 

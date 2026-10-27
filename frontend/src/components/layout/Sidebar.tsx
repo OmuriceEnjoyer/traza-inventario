@@ -48,7 +48,7 @@ export function Sidebar() {
               {user?.username || '—'}
             </p>
             <p className="text-xs text-slate-500">
-              {user?.role === 'ADMIN' ? 'Dueño' : 'Encargado'}
+              {user?.role === 'DUENO' ? 'Dueño' : 'Encargado'}
             </p>
           </div>
         </div>

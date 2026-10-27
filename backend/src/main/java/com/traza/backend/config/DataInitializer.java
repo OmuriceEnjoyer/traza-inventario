@@ -74,7 +74,7 @@ public class DataInitializer {
                 .email("demo@elbuensabor.pe")
                 .passwordHash(passwordEncoder.encode(CLAVE_DEMO))
                 .firstName("Rosa").lastName("Huamán")
-                .role(Role.ADMIN).enabled(true).empresa(empresa)
+                .role(Role.DUENO).enabled(true).empresa(empresa)
                 .build());
 
         // Los 6 insumos del prototipo.
