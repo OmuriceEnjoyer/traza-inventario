@@ -9,6 +9,7 @@ import { Stock } from './pages/Stock';
 import { Registrar } from './pages/Registrar';
 import { Alertas } from './pages/Alertas';
 import { Compras } from './pages/Compras';
+import { InsumoDetalle } from './pages/InsumoDetalle';
 import { NotFound } from './pages/NotFound';
 
 /**
@@ -27,6 +28,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Inicio />} />
               <Route path="/stock" element={<Stock />} />
+              <Route path="/stock/:id" element={<InsumoDetalle />} />
               <Route path="/stock/nuevo" element={<Registrar modo="compra" />} />
               <Route path="/stock/usar" element={<Registrar modo="uso" />} />
               <Route path="/alertas" element={<Alertas />} />
