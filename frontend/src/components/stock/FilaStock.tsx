@@ -1,5 +1,6 @@
 import { BarraNivel } from '../ui/BarraNivel';
 import { EstadoBadge } from '../ui/EstadoBadge';
+import { COLUMNAS_STOCK } from './rejilla';
 import type { Insumo } from '../../types';
 
 /**
@@ -35,7 +36,7 @@ export function FilaStock({ insumo }: { insumo: Insumo }) {
       </div>
 
       {/* Escritorio: las 5 columnas del prototipo */}
-      <div className="hidden items-center gap-4 px-4 py-3 md:grid md:grid-cols-[2fr_1fr_1fr_2fr_auto]">
+      <div className={`hidden items-center gap-4 px-4 py-3 md:grid ${COLUMNAS_STOCK}`}>
         <div className="min-w-0">
           <p className="truncate font-semibold text-tinta">{insumo.nombre}</p>
           <p className="text-xs text-tinta-sue">#{insumo.codigo}</p>
@@ -47,7 +48,7 @@ export function FilaStock({ insumo }: { insumo: Insumo }) {
           estado={insumo.estadoStock}
           descripcion={`${insumo.nombre}: ${insumo.hayEtiqueta} de un mínimo de ${insumo.minimoEtiqueta}`}
         />
-        <div className="justify-self-end">
+        <div>
           <EstadoBadge estado={insumo.estadoStock} etiqueta={insumo.estadoEtiqueta} />
         </div>
       </div>

@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listarInsumos } from '../api/insumos';
 import { mensajeDeError } from '../api/errores';
-import type { Insumo } from '../types';
+import type { EstadoStock, Insumo } from '../types';
+
+/**
+ * Lo que hay que atender primero va primero. La API devuelve los insumos por
+ * nombre; quien abre Stock no quiere un listín alfabético, quiere ver de una
+ * vez lo que está en rojo (D1).
+ */
+const GRAVEDAD: Record<EstadoStock, number> = {
+  STOCK_BAJO: 0,
+  QUEDA_POCO: 1,
+  BIEN: 2,
+};
 
 /**
  * Los datos de la pantalla Stock.
@@ -43,9 +54,19 @@ export function useStock() {
 
   const filtrados = useMemo(() => {
     const busca = texto.trim().toLowerCase();
-    if (!busca) return insumos;
-    return insumos.filter(
-      (i) => i.nombre.toLowerCase().includes(busca) || i.codigo.toLowerCase().includes(busca),
+    const encontrados = busca
+      ? insumos.filter(
+          (i) => i.nombre.toLowerCase().includes(busca) || i.codigo.toLowerCase().includes(busca),
+        )
+      : insumos;
+
+    // Stock bajo → Queda poco → Bien, y alfabético dentro de cada grupo, con
+    // localeCompare para que la ñ y las tildes queden donde las espera un
+    // hispanohablante.
+    return [...encontrados].sort(
+      (a, b) =>
+        GRAVEDAD[a.estadoStock] - GRAVEDAD[b.estadoStock] ||
+        a.nombre.localeCompare(b.nombre, 'es'),
     );
   }, [insumos, texto]);
 
