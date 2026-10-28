@@ -143,6 +143,7 @@ public class TrazaMapper {
         return MovimientoResponseDTO.builder()
                 .id(movimiento.getId())
                 .tipo(movimiento.getTipo())
+                .tipoEtiqueta(movimiento.getTipo().getEtiqueta())
                 .esEntrada(movimiento.getTipo().esEntrada())
                 .insumoId(movimiento.getInsumo().getId())
                 .insumoNombre(movimiento.getInsumo().getNombre())
@@ -150,6 +151,10 @@ public class TrazaMapper {
                 .loteId(movimiento.getLote() == null ? null : movimiento.getLote().getId())
                 .loteCodigo(movimiento.getLote() == null ? null : movimiento.getLote().getCodigo())
                 .cantidad(movimiento.getCantidad())
+                .cantidadEtiqueta("%s %s".formatted(
+                        movimiento.getTipo().esEntrada() ? "+" : "−",
+                        cantidadConUnidad(movimiento.getCantidad(),
+                                movimiento.getInsumo().getUnidad())))
                 .valorizado(movimiento.getValorizado())
                 .usuario(movimiento.getUsuario() == null ? null : movimiento.getUsuario().getUsername())
                 .alertaOrigenId(movimiento.getAlertaOrigen() == null
@@ -173,7 +178,7 @@ public class TrazaMapper {
                 .id(alerta.getId())
                 .tipo(alerta.getTipo())
                 .estado(alerta.getEstado())
-                .mensaje(alerta.getMensaje())
+                .mensaje(mensajeAlDia(alerta, lote, hoy))
                 .leida(alerta.isLeida())
                 .insumoId(alerta.getInsumo().getId())
                 .insumoNombre(alerta.getInsumo().getNombre())
@@ -190,6 +195,35 @@ public class TrazaMapper {
                 .fechaResolucion(alerta.getFechaResolucion())
                 .acciones(accionesDe(alerta))
                 .build();
+    }
+
+    /**
+     * El mensaje de una alerta de vencimiento, recalculado con el dia de hoy y
+     * con lo que queda del lote.
+     *
+     * <p>El texto guardado se congela cuando la alerta nace: al dia siguiente
+     * la tarjeta decia "En 6 dias" y debajo, calculada al vuelo, "En 5 dias".
+     * Y si el lote se uso a medias, la cantidad tampoco era la de ahora. Lo
+     * guardado se queda para el historial; lo que se lee en pantalla sale de
+     * los datos de hoy.
+     *
+     * <p>Las de stock bajo no tienen lote y su numero sale del stock, que el
+     * mapper no tiene a mano: se quedan con su texto. Mientras la alerta siga
+     * activa el insumo sigue bajo el minimo, asi que lo que dice es cierto
+     * aunque la cifra se haya movido.
+     */
+    private static String mensajeAlDia(Alerta alerta, Lote lote, LocalDate hoy) {
+        if (lote == null || lote.getFechaVencimiento() == null) {
+            return alerta.getMensaje();
+        }
+        String cola = alerta.getTipo() == TipoAlerta.VENCIDO
+                ? "ya no cuenta como stock"
+                : "úsala primero";
+        return "%s: %s · %s · %s".formatted(
+                FechasUtil.etiquetaVencimiento(lote.getFechaVencimiento(), hoy),
+                alerta.getInsumo().getNombre(),
+                cantidadConUnidad(lote.getCantidadRestante(), alerta.getInsumo().getUnidad()),
+                cola);
     }
 
     /**

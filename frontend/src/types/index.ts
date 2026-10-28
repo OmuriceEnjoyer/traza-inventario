@@ -96,6 +96,8 @@ export interface Inicio {
 export interface Movimiento {
   id: number;
   tipo: 'COMPRA' | 'USO' | 'MERMA' | 'AJUSTE_ENTRADA' | 'AJUSTE_SALIDA';
+  /** "Compra", "Uso", "Se malogró". */
+  tipoEtiqueta: string;
   esEntrada: boolean;
   insumoId: number;
   insumoNombre: string;
@@ -103,6 +105,8 @@ export interface Movimiento {
   loteId: number | null;
   loteCodigo: string | null;
   cantidad: number;
+  /** Ya pluralizada y con signo: "+ 5 baldes". */
+  cantidadEtiqueta: string;
   valorizado: number;
   usuario: string | null;
   alertaOrigenId: number | null;

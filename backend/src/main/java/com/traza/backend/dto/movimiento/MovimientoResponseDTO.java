@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 @Builder
 public record MovimientoResponseDTO(Long id,
                                     TipoMovimiento tipo,
+                                    /** "Compra", "Uso", "Se malogró". */
+                                    String tipoEtiqueta,
                                     boolean esEntrada,
                                     Long insumoId,
                                     String insumoNombre,
@@ -17,6 +19,8 @@ public record MovimientoResponseDTO(Long id,
                                     Long loteId,
                                     String loteCodigo,
                                     BigDecimal cantidad,
+                                    /** Ya pluralizada y con signo: "+ 5 baldes", "− 2 kg". */
+                                    String cantidadEtiqueta,
                                     BigDecimal valorizado,
                                     String usuario,
                                     Long alertaOrigenId,

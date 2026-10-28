@@ -118,10 +118,11 @@ export function InsumoDetalle() {
             {ultimosMovimientos.map((m) => (
               <li key={m.id} className="flex flex-wrap justify-between gap-x-3 text-sm text-tinta">
                 <span>
-                  {m.esEntrada ? '+' : '−'} {m.cantidad} {m.loteCodigo && `· lote #${m.loteCodigo}`}
+                  {m.cantidadEtiqueta}
+                  {m.loteCodigo && <span className="text-tinta-sue"> · lote #{m.loteCodigo}</span>}
                 </span>
                 <span className="text-tinta-sue">
-                  {m.tipo.toLowerCase().replace('_', ' ')} · {m.usuario ?? 'el sistema'}
+                  {m.tipoEtiqueta} · {m.usuario ?? 'el sistema'}
                 </span>
               </li>
             ))}
