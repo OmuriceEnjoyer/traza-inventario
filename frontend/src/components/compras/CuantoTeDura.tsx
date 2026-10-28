@@ -34,14 +34,16 @@ export function CuantoTeDura({ cobertura }: { cobertura: Cobertura[] }) {
               {c.consumoEtiqueta && ` · ${c.consumoEtiqueta}`}
             </p>
             <p className="mt-1 text-xs text-tinta-sue">
-              {c.minimoCubreEtiqueta ?? 'Su mínimo todavía no se puede contrastar con tu consumo.'}{' '}
-              <Link
-                to={`/stock/${c.insumoId}`}
-                className="font-medium text-acento-fuerte underline underline-offset-2"
-              >
-                Ajustar mínimo
-              </Link>
+              {c.minimoCubreEtiqueta ?? 'Su mínimo todavía no se puede contrastar con tu consumo.'}
             </p>
+            {/* Enlace suelto y no dentro de la frase: dentro media 16 px de
+                alto y hay que acertarle con el dedo. */}
+            <Link
+              to={`/stock/${c.insumoId}`}
+              className="toque -ml-2 mt-1 inline-flex items-center px-2 text-sm font-medium text-acento-fuerte underline underline-offset-2"
+            >
+              Ajustar mínimo
+            </Link>
           </li>
         ))}
       </ul>

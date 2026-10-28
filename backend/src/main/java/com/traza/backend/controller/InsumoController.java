@@ -86,15 +86,22 @@ public class InsumoController {
                 mapper.aLotes(insumoService.lotesDe(id, empresaId, estado), diasAviso));
     }
 
-    /** El historial de un insumo sí lo ve el encargado (D7). */
+    /**
+     * El historial de un insumo sí lo ve el encargado (D7). Incluye el de sus
+     * lotes: lo que la gente corrige es la fecha o la cantidad de un lote
+     * (E7 #1), y sin eso la pantalla salía casi siempre vacía.
+     */
     @GetMapping("/{id}/historial")
     @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
     public ResponseEntity<List<CambioResponseDTO>> historial(@PathVariable Long id,
                                                              @AuthenticationPrincipal Usuario usuario) {
         Long empresaId = usuario.getEmpresa().getId();
         insumoService.obtener(id, empresaId);   // 404 si no es de su empresa
+        List<Long> loteIds = insumoService.lotesDe(id, empresaId, null).stream()
+                .map(Lote::getId)
+                .toList();
         return ResponseEntity.ok(
-                historialService.historialDe(empresaId, TipoEntidad.INSUMO, id).stream()
+                historialService.historialDeInsumoConSusLotes(empresaId, id, loteIds).stream()
                         .map(mapper::aCambio)
                         .toList());
     }

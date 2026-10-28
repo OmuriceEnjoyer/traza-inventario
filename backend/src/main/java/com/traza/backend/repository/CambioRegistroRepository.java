@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -18,6 +19,10 @@ public interface CambioRegistroRepository extends JpaRepository<CambioRegistro, 
     @EntityGraph(attributePaths = {"usuario"})
     List<CambioRegistro> findByEmpresaIdAndTipoEntidadAndEntidadIdOrderByFechaDesc(
             Long empresaId, TipoEntidad tipoEntidad, Long entidadId);
+
+    @EntityGraph(attributePaths = {"usuario"})
+    List<CambioRegistro> findByEmpresaIdAndTipoEntidadAndEntidadIdInOrderByFechaDesc(
+            Long empresaId, TipoEntidad tipoEntidad, Collection<Long> entidadIds);
 
     List<CambioRegistro> findByEmpresaIdAndFechaBetweenOrderByFechaDesc(
             Long empresaId, LocalDateTime desde, LocalDateTime hasta);

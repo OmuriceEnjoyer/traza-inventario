@@ -45,7 +45,7 @@ export function InsumoDetalle() {
     <div>
       <Link
         to="/stock"
-        className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-tinta-sue hover:text-tinta"
+        className="toque -ml-2 mb-1 inline-flex items-center gap-1 px-2 text-sm font-medium text-tinta-sue hover:text-tinta"
       >
         <ArrowLeft size={16} aria-hidden />
         Stock

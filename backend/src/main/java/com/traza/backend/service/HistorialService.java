@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -78,6 +80,28 @@ public class HistorialService {
     public List<CambioRegistro> historialDe(Long empresaId, TipoEntidad tipoEntidad, Long entidadId) {
         return cambioRepository.findByEmpresaIdAndTipoEntidadAndEntidadIdOrderByFechaDesc(
                 empresaId, tipoEntidad, entidadId);
+    }
+
+    /**
+     * El historial que se ve al abrir un insumo: lo suyo y lo de sus lotes,
+     * mezclado por fecha.
+     *
+     * <p>Sin los lotes la pantalla se quedaba casi siempre vacia: lo que la
+     * gente corrige (E7 #1) es la cantidad y la fecha de un lote, no el
+     * insumo.
+     */
+    @Transactional(readOnly = true)
+    public List<CambioRegistro> historialDeInsumoConSusLotes(Long empresaId, Long insumoId,
+                                                             Collection<Long> loteIds) {
+        List<CambioRegistro> cambios = new ArrayList<>(
+                historialDe(empresaId, TipoEntidad.INSUMO, insumoId));
+        if (!loteIds.isEmpty()) {
+            cambios.addAll(cambioRepository
+                    .findByEmpresaIdAndTipoEntidadAndEntidadIdInOrderByFechaDesc(
+                            empresaId, TipoEntidad.LOTE, loteIds));
+        }
+        cambios.sort(Comparator.comparing(CambioRegistro::getFecha).reversed());
+        return cambios;
     }
 
     @Transactional(readOnly = true)
