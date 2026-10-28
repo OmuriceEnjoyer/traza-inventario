@@ -8,6 +8,7 @@ import com.traza.backend.dto.lote.LoteResponseDTO;
 import com.traza.backend.entity.Insumo;
 import com.traza.backend.entity.Usuario;
 import com.traza.backend.mapper.TrazaMapper;
+import com.traza.backend.repository.LoteRepository;
 import com.traza.backend.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,9 +18,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.IntStream;
 
@@ -36,6 +39,7 @@ public class ComprasController {
     private final ResumenComprasService resumenComprasService;
     private final ComprasService comprasService;
     private final StockService stockService;
+    private final LoteRepository loteRepository;
     private final TrazaMapper mapper;
     private final Clock clock;
 
@@ -43,6 +47,7 @@ public class ComprasController {
     @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
     public ResponseEntity<List<ItemCompraDTO>> lista(@AuthenticationPrincipal Usuario usuario) {
         Long empresaId = usuario.getEmpresa().getId();
+        var conVencimiento = Set.copyOf(loteRepository.insumosConVencimiento(empresaId));
 
         // Junto a cada ítem va, si hay datos, para cuántos días alcanza (4.1).
         Map<Long, ConsumoCalculator.Consumo> consumos = resumenComprasService.generar(usuario)
@@ -66,6 +71,7 @@ public class ComprasController {
                             .comprar(item.comprar())
                             .comprarEtiqueta("Comprar %s".formatted(
                                     TrazaMapper.cantidadConUnidad(item.comprar(), item.unidad())))
+                            .usaVencimiento(conVencimiento.contains(item.insumoId()))
                             .diasCobertura(consumo == null ? null : consumo.diasCobertura())
                             .etiquetaCobertura(consumo == null ? null : consumo.etiqueta())
                             .build();
@@ -129,8 +135,13 @@ public class ComprasController {
                 .stockEtiqueta(TrazaMapper.cantidadConUnidad(cobertura.stock(), insumo.getUnidad()))
                 .consumoDiario(consumo.hayDatos() ? consumo.consumoDiario() : null)
                 .consumoEtiqueta(consumo.hayDatos()
+                        // Redondeado a dos decimales solo para el texto: el
+                        // promedio crudo sale con seis y "usas ~1.434783 kg al
+                        // dia" no lo lee nadie. El numero exacto sigue yendo en
+                        // consumoDiario.
                         ? "usas ~%s al día".formatted(TrazaMapper.cantidadConUnidad(
-                                consumo.consumoDiario(), insumo.getUnidad()))
+                                consumo.consumoDiario().setScale(2, RoundingMode.HALF_UP),
+                                insumo.getUnidad()))
                         : null)
                 .diasCobertura(consumo.diasCobertura())
                 .minimoCubreDias(consumo.minimoCubreDias())
@@ -156,8 +167,10 @@ public class ComprasController {
                 .lotesPerdidos(detalle.lotesPerdidos())
                 .lotesCerrados(detalle.lotesCerrados())
                 .cantidadPerdida(detalle.cantidadPerdida())
+                // "se botaron 2 de los ultimos 5 baldes": la unidad va una
+                // sola vez, al final, como en producto.md.
                 .resumenEtiqueta("se botaron %s de los últimos %s".formatted(
-                        TrazaMapper.cantidadConUnidad(detalle.cantidadPerdida(), insumo.getUnidad()),
+                        detalle.cantidadPerdida().stripTrailingZeros().toPlainString(),
                         TrazaMapper.cantidadConUnidad(detalle.cantidadComprada(), insumo.getUnidad())))
                 .compraTipica(detalle.compraTipica())
                 .compraSugerida(detalle.compraSugerida())

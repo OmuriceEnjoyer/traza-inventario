@@ -230,6 +230,8 @@ export interface ItemCompra {
   comprar: number;
   /** "Comprar 12 kg". */
   comprarEtiqueta: string;
+  /** false si el insumo nunca ha tenido un lote con fecha: se preselecciona "No vence". */
+  usaVencimiento: boolean;
   diasCobertura: number | null;
   /** "te alcanza para 2 días"; nula si aún no hay datos de consumo. */
   etiquetaCobertura: string | null;

@@ -16,6 +16,20 @@ import java.util.Optional;
 @Repository
 public interface LoteRepository extends JpaRepository<Lote, Long> {
 
+    /**
+     * Los insumos que alguna vez han tenido un lote con fecha. Sirve para
+     * preseleccionar "No vence" en los que nunca la tuvieron: un saco de papa
+     * no deberia obligar a elegir una fecha cada vez que se compra.
+     */
+    @Query("""
+        SELECT DISTINCT l.insumo.id
+        FROM Lote l
+        WHERE l.empresa.id = :empresaId
+          AND l.fechaVencimiento IS NOT NULL
+    """)
+    List<Long> insumosConVencimiento(@Param("empresaId") Long empresaId);
+
+
     @EntityGraph(attributePaths = {"insumo"})
     Optional<Lote> findByIdAndEmpresaId(Long id, Long empresaId);
 

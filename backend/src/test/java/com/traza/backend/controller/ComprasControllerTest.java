@@ -58,6 +58,7 @@ class ComprasControllerTest {
     @MockitoBean private ResumenComprasService resumenComprasService;
     @MockitoBean private ComprasService comprasService;
     @MockitoBean private StockService stockService;
+    @MockitoBean private com.traza.backend.repository.LoteRepository loteRepository;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private UserDetailsService userDetailsService;
 

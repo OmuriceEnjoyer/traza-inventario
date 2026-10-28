@@ -6,19 +6,29 @@ interface OpcionProps {
   children: ReactNode;
   /** Texto pequeño a la derecha, como el código del insumo. */
   detalle?: string;
+  /** Al ancho de su texto, para las filas en horizontal. */
+  auto?: boolean;
 }
 
 /**
  * Un botón de elección: grande, con la palabra entera, pensado para un dedo
  * sobre una tablet con las manos ocupadas (regla 4 de CLAUDE.md).
  */
-export function Opcion({ seleccionada = false, onClick, children, detalle }: OpcionProps) {
+export function Opcion({
+  seleccionada = false,
+  onClick,
+  children,
+  detalle,
+  auto = false,
+}: OpcionProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={seleccionada}
-      className={`toque flex w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left text-base font-medium transition-colors ${
+      className={`toque flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-left font-medium transition-colors ${
+        auto ? 'text-sm' : 'w-full text-base'
+      } ${
         seleccionada
           ? 'border-acento-fuerte bg-acento-fuerte text-superficie'
           : 'border-borde bg-fondo text-tinta hover:border-acento-fuerte'

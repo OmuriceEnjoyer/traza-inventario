@@ -19,6 +19,12 @@ public record ItemCompraDTO(Long insumoId,
                             BigDecimal comprar,
                             /** Lo que dice el boton del prototipo: "Comprar 12 kg". */
                             String comprarEtiqueta,
+                            /**
+                             * false cuando el insumo nunca ha tenido un lote
+                             * con fecha: al marcarlo como comprado se
+                             * preselecciona "No vence".
+                             */
+                            boolean usaVencimiento,
                             Integer diasCobertura,
                             String etiquetaCobertura) {
 }
