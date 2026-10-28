@@ -1,11 +1,15 @@
 /**
  * Lo que devuelve la API, campo por campo.
  *
- * Las cantidades llegan como `string` porque en el backend son `BigDecimal`, y
- * aquí **no se convierten a número**: solo se muestran. Convertirlas invitaría a
- * hacer aritmética en el frontend, que es justo lo que el backend ya resolvió.
+ * Las cantidades son `number`: un `BigDecimal` de Java viaja como número JSON
+ * (`"minimo": 3.000`), no como texto. En la F4a estos campos se declararon
+ * `string` y no se notó porque las pantallas solo pintan las etiquetas; al
+ * mandar cantidades de vuelta en la F4b el tipo tenía que dejar de mentir.
+ *
+ * Aun así **no se hace aritmética con ellas**: eso ya lo resolvió el backend.
  * Para enseñarlas al usuario está siempre la versión ya pluralizada
- * (`hayEtiqueta`, `cantidadEtiqueta`…).
+ * (`hayEtiqueta`, `cantidadEtiqueta`…); el número solo sirve para volver a
+ * mandarlo y para rellenar un campo editable.
  */
 
 /** Los 3 colores de la tabla Stock (D1). La palabra la manda la API. */
@@ -46,9 +50,9 @@ export interface Insumo {
   codigo: string;
   nombre: string;
   unidad: Unidad;
-  minimo: string;
+  minimo: number;
   minimoEtiqueta: string;
-  stockActual: string;
+  stockActual: number;
   hayEtiqueta: string;
   estadoStock: EstadoStock;
   estadoEtiqueta: string;
@@ -56,7 +60,7 @@ export interface Insumo {
   /** Concepto aparte del color (D1): manda en la lista de compras y en "Por comprar". */
   bajoElMinimo: boolean;
   proximoVencimiento: string | null;
-  costoUnitarioReferencia: string;
+  costoUnitarioReferencia: number;
   activo: boolean;
 }
 
@@ -67,8 +71,8 @@ export interface Lote {
   insumoId: number;
   insumoNombre: string;
   unidad: Unidad;
-  cantidadInicial: string;
-  cantidadRestante: string;
+  cantidadInicial: number;
+  cantidadRestante: number;
   cantidadEtiqueta: string;
   fechaVencimiento: string | null;
   fechaRegistro: string;
@@ -76,7 +80,7 @@ export interface Lote {
   etiqueta: string;
   nivel: Nivel;
   estado: EstadoLote;
-  costoTotal: string | null;
+  costoTotal: number | null;
 }
 
 /** Los 3 contadores cuentan insumos, no lotes (D5). */
@@ -98,8 +102,8 @@ export interface Movimiento {
   unidad: Unidad;
   loteId: number | null;
   loteCodigo: string | null;
-  cantidad: string;
-  valorizado: string;
+  cantidad: number;
+  valorizado: number;
   usuario: string | null;
   alertaOrigenId: number | null;
   fecha: string;
@@ -109,6 +113,219 @@ export interface Movimiento {
 /** Un uso puede repartirse entre varios lotes (FEFO), de ahí la lista. */
 export interface ResultadoUso {
   movimientos: Movimiento[];
-  stockResultante: string;
+  stockResultante: number;
   estadoResultante: EstadoStock;
+}
+
+// --- pantalla de 3 toques ---------------------------------------------------
+
+/** Un botón de cantidad: el número que se manda y el texto que se lee. */
+export interface CantidadFrecuente {
+  valor: number;
+  etiqueta: string;
+}
+
+/**
+ * Un insumo de la columna 1, con sus cantidades. Las de compra y las de uso son
+ * distintas a propósito (D32): se compra de cinco en cinco y se usa de uno en
+ * uno.
+ */
+export interface InsumoFrecuente {
+  id: number;
+  codigo: string;
+  nombre: string;
+  unidad: Unidad;
+  cantidadesFrecuentes: CantidadFrecuente[];
+  cantidadesUsoFrecuentes: CantidadFrecuente[];
+}
+
+/** Una de las 16 unidades con su texto, para el formulario de "Otro…" (D6). */
+export interface UnidadInfo {
+  valor: Unidad;
+  singular: string;
+  plural: string;
+}
+
+export interface NuevoInsumo {
+  nombre: string;
+  unidad: Unidad;
+  minimo: number;
+  /** Obligatorio y mayor que 0 (D16): sin él las cifras en soles salen en 0. */
+  costoUnitarioReferencia: number;
+}
+
+export interface NuevoLote {
+  insumoId: number;
+  cantidad: number;
+  /** Nula en los no perecibles. */
+  fechaVencimiento?: string | null;
+  costoTotal?: number | null;
+}
+
+// --- alertas ----------------------------------------------------------------
+
+export type TipoAlerta = 'VENCE_PRONTO' | 'VENCIDO' | 'STOCK_BAJO';
+
+export type EstadoAlerta =
+  | 'ACTIVA' | 'RESUELTA_USADA' | 'RESUELTA_MERMA'
+  | 'RESUELTA_REPUESTA' | 'DESCARTADA' | 'EXPIRADA';
+
+/** Los botones de la tarjeta. "Agregar a compras" solo navega (D20). */
+export type AccionAlerta = 'YA_LA_USE' | 'SE_MALOGRO' | 'AGREGAR_A_COMPRAS';
+
+export interface Alerta {
+  id: number;
+  tipo: TipoAlerta;
+  estado: EstadoAlerta;
+  /** El texto completo, ya armado por la API. */
+  mensaje: string;
+  leida: boolean;
+  insumoId: number;
+  insumoNombre: string;
+  loteId: number | null;
+  loteCodigo: string | null;
+  cantidad: number | null;
+  unidad: Unidad;
+  fechaVencimiento: string | null;
+  /** "Vence mañana", "En 4 días". Nula en las de stock bajo. */
+  etiqueta: string | null;
+  nivel: Nivel | null;
+  createdAt: string;
+  fechaResolucion: string | null;
+  acciones: AccionAlerta[];
+}
+
+/**
+ * `movimientoCreado: false` no es un error: el lote ya estaba cerrado y esa
+ * pérdida se contabilizó al vencer (D30). Solo se cerró la alerta.
+ */
+export interface ResultadoAccion {
+  alerta: Alerta;
+  movimiento: Movimiento | null;
+  movimientoCreado: boolean;
+}
+
+export interface ConfiguracionAlerta {
+  avisoEnApp: boolean;
+  /** La hora del resumen diario, no la de generación de alertas (D18). */
+  horaResumenDiario: string;
+  correoResumen: string | null;
+  umbralStockBajo: number;
+  umbralQuedaPoco: number;
+  diasAvisoVencimiento: number;
+}
+
+// --- compras ----------------------------------------------------------------
+
+/** Una línea de "Qué comprar para volver a tu mínimo" (§4.1). */
+export interface ItemCompra {
+  insumoId: number;
+  codigo: string;
+  nombre: string;
+  unidad: Unidad;
+  hay: number;
+  hayEtiqueta: string;
+  minimo: number;
+  minimoEtiqueta: string;
+  comprar: number;
+  /** "Comprar 12 kg". */
+  comprarEtiqueta: string;
+  diasCobertura: number | null;
+  /** "te alcanza para 2 días"; nula si aún no hay datos de consumo. */
+  etiquetaCobertura: string | null;
+}
+
+/** "Cuánto te dura" (§4.2, D23). Sin datos los números van en null. */
+export interface Cobertura {
+  insumoId: number;
+  codigo: string;
+  nombre: string;
+  unidad: Unidad;
+  stock: number;
+  stockEtiqueta: string;
+  consumoDiario: number | null;
+  consumoEtiqueta: string | null;
+  diasCobertura: number | null;
+  minimoCubreDias: number | null;
+  minimoCubreEtiqueta: string | null;
+  hayDatos: boolean;
+  etiqueta: string;
+  nivel: Nivel;
+}
+
+/** "Qué estás comprando de más" (§4.3, D24). */
+export interface Sobrecompra {
+  insumoId: number;
+  codigo: string;
+  nombre: string;
+  unidad: Unidad;
+  lotesPerdidos: number;
+  lotesCerrados: number;
+  cantidadPerdida: number;
+  resumenEtiqueta: string;
+  compraTipica: number | null;
+  compraSugerida: number | null;
+  sugerenciaEtiqueta: string;
+}
+
+/**
+ * Una pérdida concreta, no un lote: con D30 el mismo lote puede salir dos veces
+ * (mermado a medias el lunes y vencido el jueves), así que la clave es `id`.
+ */
+export interface ItemBotado {
+  id: number;
+  loteId: number | null;
+  loteCodigo: string;
+  insumoNombre: string;
+  cantidad: number;
+  cantidadEtiqueta: string;
+  unidad: Unidad;
+  motivo: string;
+}
+
+/** `total` llega null para el encargado (D27). Sin pérdidas es 0, no null. */
+export interface Botado {
+  desde: string;
+  hasta: string;
+  total: number | null;
+  semanaAnterior: number | null;
+  items: ItemBotado[];
+}
+
+export interface ResumenCompras {
+  cobertura: Cobertura[];
+  compraDeMas: Sobrecompra[];
+  botado: Botado;
+}
+
+export interface ItemComprado {
+  insumoId: number;
+  cantidad: number;
+  fechaVencimiento?: string | null;
+  costoTotal?: number | null;
+}
+
+// --- detalle de insumo ------------------------------------------------------
+
+export interface InsumoDetalle {
+  insumo: Insumo;
+  lotes: Lote[];
+  ultimosMovimientos: Movimiento[];
+}
+
+export type TipoCambio = 'CREACION' | 'EDICION' | 'ELIMINACION';
+export type TipoEntidad = 'INSUMO' | 'LOTE';
+
+/** E7 #3: qué cambió, de qué a qué, quién lo hizo y cuándo. */
+export interface Cambio {
+  id: number;
+  fecha: string;
+  usuario: string | null;
+  tipoEntidad: TipoEntidad;
+  entidadId: number;
+  entidadCodigo: string;
+  tipoCambio: TipoCambio;
+  campo: string | null;
+  valorAnterior: string | null;
+  valorNuevo: string | null;
 }
