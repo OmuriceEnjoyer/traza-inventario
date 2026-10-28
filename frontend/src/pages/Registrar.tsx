@@ -1,0 +1,277 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { registrarCompra } from '../api/lotes';
+import { usarInsumo } from '../api/movimientos';
+import { mensajeDeError } from '../api/errores';
+import { useAuth } from '../contexts/AuthContext';
+import { useRegistro } from '../hooks/useRegistro';
+import { Paso } from '../components/registro/Paso';
+import { Opcion } from '../components/registro/Opcion';
+import { ElegirVencimiento } from '../components/registro/ElegirVencimiento';
+import type { Vencimiento } from '../components/registro/vencimiento';
+import { FormularioInsumoNuevo } from '../components/registro/FormularioInsumoNuevo';
+import { MensajeError } from '../components/ui/MensajeError';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
+import type { CantidadFrecuente, Insumo, InsumoFrecuente } from '../types';
+
+type Modo = 'compra' | 'uso';
+
+const TEXTOS = {
+  compra: {
+    titulo: 'Registrar compra',
+    ayuda: 'Elige qué compraste, cuánto y cuándo vence. Tres toques y Guardar.',
+    paso1: '¿Qué compraste?',
+    guardar: 'Guardar',
+  },
+  uso: {
+    titulo: 'Registrar uso',
+    ayuda: 'Elige qué usaste y cuánto. Se descuenta de lo que vence primero.',
+    paso1: '¿Qué usaste?',
+    guardar: 'Guardar',
+  },
+} as const;
+
+/**
+ * La pantalla de 3 toques de `producto.md` §2b, en sus dos versiones: "+ Compré"
+ * (insumo → cantidad → vencimiento) y "− Usé", que no pregunta vencimiento
+ * porque el FEFO lo resuelve el backend.
+ *
+ * <p>Los tres pasos están a la vista desde el principio, como en el prototipo:
+ * los que todavía no tocan se ven atenuados. Así quien entra por primera vez
+ * sabe cuánto le falta antes de empezar.
+ */
+export function Registrar({ modo }: { modo: Modo }) {
+  const textos = TEXTOS[modo];
+  const navegar = useNavigate();
+  const { user } = useAuth();
+  const { frecuentes, stock, hoy, cargando, error, recargar, etiquetar } = useRegistro();
+
+  const [insumo, setInsumo] = useState<InsumoFrecuente | null>(null);
+  const [cantidad, setCantidad] = useState<CantidadFrecuente | null>(null);
+  const [vencimiento, setVencimiento] = useState<Vencimiento | null>(null);
+  const [otraCantidad, setOtraCantidad] = useState(false);
+  const [creandoInsumo, setCreandoInsumo] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+
+  const elInsumo = insumo ? stock[insumo.id] : null;
+
+  /**
+   * Las cantidades de "− Usé" son otras que las de compra (D32): se compra de
+   * cinco en cinco y se usa de uno en uno. Arriba van "Todo lo que queda" y el
+   * 1, que son los dos casos de siempre.
+   */
+  const cantidades = useMemo<CantidadFrecuente[]>(() => {
+    if (!insumo) return [];
+    if (modo === 'compra') return insumo.cantidadesFrecuentes;
+
+    const opciones: CantidadFrecuente[] = [];
+    if (elInsumo && elInsumo.stockActual > 0) {
+      opciones.push({ valor: elInsumo.stockActual, etiqueta: `Todo lo que queda (${elInsumo.hayEtiqueta})` });
+    }
+    opciones.push({ valor: 1, etiqueta: etiquetar(1, insumo.unidad) });
+    for (const c of insumo.cantidadesUsoFrecuentes) {
+      if (c.valor !== 1) opciones.push(c);
+    }
+    return opciones;
+  }, [insumo, modo, elInsumo, etiquetar]);
+
+  const listo =
+    insumo !== null && cantidad !== null && (modo === 'uso' || vencimiento !== null);
+
+  const elegirInsumo = (nuevo: InsumoFrecuente) => {
+    setInsumo(nuevo);
+    setCantidad(null);
+    setVencimiento(null);
+    setOtraCantidad(false);
+  };
+
+  /** Un insumo recién creado entra elegido: el flujo sigue en el paso 2. */
+  const insumoCreado = (creado: Insumo) => {
+    setCreandoInsumo(false);
+    elegirInsumo({
+      id: creado.id,
+      codigo: creado.codigo,
+      nombre: creado.nombre,
+      unidad: creado.unidad,
+      cantidadesFrecuentes: [],
+      cantidadesUsoFrecuentes: [],
+    });
+  };
+
+  const guardar = async () => {
+    if (!insumo || !cantidad) return;
+    setGuardando(true);
+    try {
+      if (modo === 'compra') {
+        const lote = await registrarCompra({
+          insumoId: insumo.id,
+          cantidad: cantidad.valor,
+          fechaVencimiento: vencimiento?.fecha ?? null,
+        });
+        toast.success(`Registrado: ${lote.cantidadEtiqueta} de ${lote.insumoNombre}`);
+      } else {
+        const resultado = await usarInsumo(insumo.id, cantidad.valor);
+        const quedan = resultado.movimientos.length;
+        toast.success(
+          `Anotado: ${cantidad.etiqueta} de ${insumo.nombre}` +
+            (quedan > 1 ? ` (de ${quedan} lotes)` : ''),
+        );
+      }
+      navegar('/stock');
+    } catch (e) {
+      // El backend contesta con su propio texto ("Solo quedan 8 kg de Pollo"),
+      // que dice mas que un "no se pudo guardar".
+      toast.error(mensajeDeError(e, 'No se pudo guardar.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const resumen = insumo && cantidad
+    ? [insumo.nombre, cantidad.etiqueta, modo === 'compra' ? vencimiento?.etiqueta : null]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+
+  return (
+    <div>
+      <PageHeader title={textos.titulo} ayuda={textos.ayuda} aside="Paso 1 de 1" />
+
+      {error && <MensajeError mensaje={error} onReintentar={recargar} />}
+
+      {cargando && (
+        <div className="grid gap-3 md:grid-cols-3">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
+        </div>
+      )}
+
+      {!cargando && !error && hoy && (
+        <>
+          <div className={`grid gap-3 ${modo === 'compra' ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+            <Paso numero={1} titulo={textos.paso1} activo elegido={insumo?.nombre}>
+              {creandoInsumo ? (
+                <FormularioInsumoNuevo
+                  onCreado={insumoCreado}
+                  onCancelar={() => setCreandoInsumo(false)}
+                />
+              ) : (
+                <div className="space-y-2">
+                  {frecuentes.map((f) => (
+                    <Opcion
+                      key={f.id}
+                      seleccionada={insumo?.id === f.id}
+                      onClick={() => elegirInsumo(f)}
+                      detalle={modo === 'uso' ? stock[f.id]?.hayEtiqueta : `#${f.codigo}`}
+                    >
+                      {f.nombre}
+                    </Opcion>
+                  ))}
+
+                  {modo === 'compra' &&
+                    (user?.role === 'DUENO' ? (
+                      <Opcion onClick={() => setCreandoInsumo(true)}>Otro…</Opcion>
+                    ) : (
+                      // D31: crear un insumo es del dueño, porque fija el
+                      // mínimo y el costo de referencia (D16).
+                      <p className="pt-1 text-sm text-tinta-sue">
+                        ¿Falta un insumo? Pídeselo al dueño.
+                      </p>
+                    ))}
+                </div>
+              )}
+            </Paso>
+
+            <Paso
+              numero={2}
+              titulo="¿Cuánto?"
+              activo={insumo !== null}
+              elegido={
+                modo === 'uso' && elInsumo ? `Hay ${elInsumo.hayEtiqueta}` : cantidad?.etiqueta
+              }
+            >
+              <div className="space-y-2">
+                {cantidades.map((c) => (
+                  <Opcion
+                    key={`${c.valor}-${c.etiqueta}`}
+                    seleccionada={!otraCantidad && cantidad?.etiqueta === c.etiqueta}
+                    onClick={() => {
+                      setOtraCantidad(false);
+                      setCantidad(c);
+                    }}
+                  >
+                    {c.etiqueta}
+                  </Opcion>
+                ))}
+
+                <Opcion seleccionada={otraCantidad} onClick={() => setOtraCantidad(true)}>
+                  Otra cantidad
+                </Opcion>
+
+                {otraCantidad && insumo && (
+                  <label className="block">
+                    <span className="sr-only">Cantidad</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.5"
+                      autoFocus
+                      value={cantidad?.valor ?? ''}
+                      onChange={(e) => {
+                        const valor = Number(e.target.value);
+                        setCantidad(
+                          e.target.value === ''
+                            ? null
+                            : { valor, etiqueta: etiquetar(valor, insumo.unidad) },
+                        );
+                      }}
+                      className="toque w-full rounded-xl border border-borde bg-fondo px-3 text-base text-tinta"
+                    />
+                  </label>
+                )}
+              </div>
+            </Paso>
+
+            {modo === 'compra' && (
+              <Paso
+                numero={3}
+                titulo="¿Cuándo vence?"
+                activo={cantidad !== null}
+                elegido={vencimiento?.etiqueta}
+              >
+                <ElegirVencimiento hoy={hoy} valor={vencimiento} onElegir={setVencimiento} />
+              </Paso>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 rounded-tarjeta border border-borde bg-superficie p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-base text-tinta">
+              {resumen ?? <span className="text-tinta-sue">Elige para ver el resumen aquí.</span>}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => navegar('/stock')}
+                className="toque rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void guardar()}
+                disabled={!listo || guardando}
+                className="toque rounded-xl bg-verde px-6 text-base font-semibold text-superficie disabled:opacity-50"
+              >
+                {guardando ? 'Guardando…' : textos.guardar}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

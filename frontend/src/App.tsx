@@ -6,12 +6,13 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Inicio } from './pages/Inicio';
 import { Stock } from './pages/Stock';
+import { Registrar } from './pages/Registrar';
 import { EnConstruccion } from './pages/EnConstruccion';
 import { NotFound } from './pages/NotFound';
 
 /**
- * Inicio y Stock ya son reales (F4a). La pantalla de 3 toques, Alertas y
- * Compras llegan en la F4b.
+ * Inicio y Stock son de la F4a; el registro en 3 toques, Alertas, Compras y el
+ * detalle de insumo, de la F4b.
  */
 export default function App() {
   return (
@@ -25,8 +26,8 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Inicio />} />
               <Route path="/stock" element={<Stock />} />
-              <Route path="/stock/nuevo" element={<EnConstruccion seccion="Registrar compra" />} />
-              <Route path="/stock/usar" element={<EnConstruccion seccion="Registrar uso" />} />
+              <Route path="/stock/nuevo" element={<Registrar modo="compra" />} />
+              <Route path="/stock/usar" element={<Registrar modo="uso" />} />
               <Route path="/alertas" element={<EnConstruccion seccion="Alertas" />} />
               <Route path="/compras" element={<EnConstruccion seccion="Compras" />} />
             </Route>
