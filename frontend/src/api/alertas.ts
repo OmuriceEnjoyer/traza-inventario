@@ -1,8 +1,14 @@
 import { apiClient } from './apiClient';
 import type { Alerta, ConfiguracionAlerta, ResultadoAccion } from '../types';
 
+/**
+ * Las alertas pendientes. Se pide `estado=ACTIVA` a propósito: sin filtro la
+ * API devuelve también las resueltas, con su mensaje congelado del momento en
+ * que nacieron ("Quedan 0 baldes" de algo que ya se repuso), y esa pantalla
+ * estaría mintiendo.
+ */
 export async function listarAlertas(): Promise<Alerta[]> {
-  const { data } = await apiClient.get<Alerta[]>('/alertas');
+  const { data } = await apiClient.get<Alerta[]>('/alertas', { params: { estado: 'ACTIVA' } });
   return data;
 }
 
