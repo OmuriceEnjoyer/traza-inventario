@@ -62,6 +62,21 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     """)
     List<Object[]> cantidadesDeCompraFrecuentes(@Param("insumoId") Long insumoId);
 
+    /**
+     * Las cantidades de uso mas repetidas. Son otras que las de compra: se
+     * compran 5 baldes de una vez y se usa uno por dia, asi que ofrecer las de
+     * compra en la pantalla de "- Use" obligaria a teclear siempre.
+     */
+    @Query("""
+        SELECT m.cantidad, COUNT(m)
+        FROM Movimiento m
+        WHERE m.insumo.id = :insumoId
+          AND m.tipo = com.traza.backend.entity.TipoMovimiento.USO
+        GROUP BY m.cantidad
+        ORDER BY COUNT(m) DESC, m.cantidad ASC
+    """)
+    List<Object[]> cantidadesDeUsoFrecuentes(@Param("insumoId") Long insumoId);
+
     /** Primer movimiento de cada insumo: fija los dias observados de D23. */
     @Query("""
         SELECT m.insumo.id, MIN(m.fecha)

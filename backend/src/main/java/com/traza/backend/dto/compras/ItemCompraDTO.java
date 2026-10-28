@@ -12,8 +12,13 @@ public record ItemCompraDTO(Long insumoId,
                             String nombre,
                             Unidad unidad,
                             BigDecimal hay,
+                            /** Ya pluralizada: "8 kg". */
+                            String hayEtiqueta,
                             BigDecimal minimo,
+                            String minimoEtiqueta,
                             BigDecimal comprar,
+                            /** Lo que dice el boton del prototipo: "Comprar 12 kg". */
+                            String comprarEtiqueta,
                             Integer diasCobertura,
                             String etiquetaCobertura) {
 }

@@ -132,6 +132,20 @@ class ComprasControllerTest {
     }
 
     @Test
+    @DisplayName("los textos llegan ya armados: la pantalla no vuelve a pluralizar")
+    void lasEtiquetasVienenDeLaApi() throws Exception {
+        resumenCon(duenio);
+
+        mockMvc.perform(get("/api/v1/compras/resumen").with(user(duenio)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.botado.items[0].cantidadEtiqueta").value("2 baldes"))
+                .andExpect(jsonPath("$.cobertura[0].stockEtiqueta").value("3 baldes"))
+                .andExpect(jsonPath("$.cobertura[0].consumoEtiqueta").value("usas ~1 balde al día"))
+                .andExpect(jsonPath("$.cobertura[0].minimoCubreEtiqueta")
+                        .value("Tu mínimo de 2 baldes te cubre 2 días"));
+    }
+
+    @Test
     @DisplayName("sin token no se ve nada: 401")
     void sinToken() throws Exception {
         mockMvc.perform(get("/api/v1/compras/resumen"))

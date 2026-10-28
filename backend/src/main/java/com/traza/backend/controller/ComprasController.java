@@ -59,8 +59,13 @@ public class ComprasController {
                             .nombre(item.nombre())
                             .unidad(item.unidad())
                             .hay(item.hay())
+                            .hayEtiqueta(TrazaMapper.cantidadConUnidad(item.hay(), item.unidad()))
                             .minimo(item.minimo())
+                            .minimoEtiqueta(
+                                    TrazaMapper.cantidadConUnidad(item.minimo(), item.unidad()))
                             .comprar(item.comprar())
+                            .comprarEtiqueta("Comprar %s".formatted(
+                                    TrazaMapper.cantidadConUnidad(item.comprar(), item.unidad())))
                             .diasCobertura(consumo == null ? null : consumo.diasCobertura())
                             .etiquetaCobertura(consumo == null ? null : consumo.etiqueta())
                             .build();
@@ -107,6 +112,11 @@ public class ComprasController {
 
     // --- mapeo --------------------------------------------------------------
 
+    /** "1 día" / "5 días": el singular tambien se lee en pantalla. */
+    private static String dias(int cantidad) {
+        return cantidad == 1 ? "1 día" : "%d días".formatted(cantidad);
+    }
+
     private static CoberturaDTO aCobertura(ResumenComprasService.Cobertura cobertura) {
         Insumo insumo = cobertura.insumo();
         ConsumoCalculator.Consumo consumo = cobertura.consumo();
@@ -116,9 +126,19 @@ public class ComprasController {
                 .nombre(insumo.getNombre())
                 .unidad(insumo.getUnidad())
                 .stock(cobertura.stock())
+                .stockEtiqueta(TrazaMapper.cantidadConUnidad(cobertura.stock(), insumo.getUnidad()))
                 .consumoDiario(consumo.hayDatos() ? consumo.consumoDiario() : null)
+                .consumoEtiqueta(consumo.hayDatos()
+                        ? "usas ~%s al día".formatted(TrazaMapper.cantidadConUnidad(
+                                consumo.consumoDiario(), insumo.getUnidad()))
+                        : null)
                 .diasCobertura(consumo.diasCobertura())
                 .minimoCubreDias(consumo.minimoCubreDias())
+                .minimoCubreEtiqueta(consumo.minimoCubreDias() == null
+                        ? null
+                        : "Tu mínimo de %s te cubre %s".formatted(
+                                TrazaMapper.cantidadConUnidad(insumo.getMinimo(), insumo.getUnidad()),
+                                dias(consumo.minimoCubreDias())))
                 .hayDatos(consumo.hayDatos())
                 .etiqueta(consumo.etiqueta())
                 .nivel(consumo.nivel().name())
@@ -136,8 +156,16 @@ public class ComprasController {
                 .lotesPerdidos(detalle.lotesPerdidos())
                 .lotesCerrados(detalle.lotesCerrados())
                 .cantidadPerdida(detalle.cantidadPerdida())
+                .resumenEtiqueta("se botaron %s de los últimos %s".formatted(
+                        TrazaMapper.cantidadConUnidad(detalle.cantidadPerdida(), insumo.getUnidad()),
+                        TrazaMapper.cantidadConUnidad(detalle.cantidadComprada(), insumo.getUnidad())))
                 .compraTipica(detalle.compraTipica())
                 .compraSugerida(detalle.compraSugerida())
+                .sugerenciaEtiqueta(detalle.haySugerencia()
+                        ? "prueba comprando %s".formatted(TrazaMapper.cantidadConUnidad(
+                                detalle.compraSugerida(), insumo.getUnidad()))
+                        // Sin consumo no hay cantidad que sugerir sin inventarla (D24).
+                        : "úsala primero o compra menos")
                 .build();
     }
 
@@ -155,6 +183,8 @@ public class ComprasController {
                             .loteCodigo(evento.loteCodigo())
                             .insumoNombre(evento.insumoNombre())
                             .cantidad(evento.cantidad())
+                            .cantidadEtiqueta(TrazaMapper.cantidadConUnidad(
+                                    evento.cantidad(), evento.unidad()))
                             .unidad(evento.unidad())
                             .motivo(evento.motivo().getTexto())
                             .build();

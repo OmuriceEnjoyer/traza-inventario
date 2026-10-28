@@ -92,8 +92,21 @@ public class TrazaMapper {
                 .codigo(insumo.getCodigo())
                 .nombre(insumo.getNombre())
                 .unidad(insumo.getUnidad())
-                .cantidadesFrecuentes(frecuente.cantidadesFrecuentes())
+                .cantidadesFrecuentes(aCantidades(frecuente.cantidadesFrecuentes(), insumo.getUnidad()))
+                .cantidadesUsoFrecuentes(
+                        aCantidades(frecuente.cantidadesUsoFrecuentes(), insumo.getUnidad()))
                 .build();
+    }
+
+    /** Los botones de cantidad, ya con su texto: "1 balde", "5 baldes". */
+    private static List<InsumoFrecuenteDTO.CantidadDTO> aCantidades(List<BigDecimal> cantidades,
+                                                                    Unidad unidad) {
+        return cantidades.stream()
+                .map(c -> InsumoFrecuenteDTO.CantidadDTO.builder()
+                        .valor(c)
+                        .etiqueta(cantidadConUnidad(c, unidad))
+                        .build())
+                .toList();
     }
 
     // --- lote ---------------------------------------------------------------

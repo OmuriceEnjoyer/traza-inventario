@@ -51,6 +51,13 @@ public class InsumoController {
                         .toList());
     }
 
+    /** Las 16 unidades con su texto, para el formulario de "Otro..." (D6). */
+    @GetMapping("/unidades")
+    @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
+    public ResponseEntity<List<UnidadDTO>> unidades() {
+        return ResponseEntity.ok(UnidadDTO.todas());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
     public ResponseEntity<InsumoDetalleDTO> detalle(@PathVariable Long id,

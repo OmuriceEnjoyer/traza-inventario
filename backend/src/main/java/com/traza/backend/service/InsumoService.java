@@ -28,6 +28,10 @@ public class InsumoService {
     private static final int DIAS_FRECUENTES = 30;
     private static final int CANTIDADES_FRECUENTES = 3;
 
+    /** Lo que se ofrece cuando el insumo no tiene compras ni usos todavia (D32). */
+    private static final List<BigDecimal> CANTIDADES_POR_DEFECTO =
+            List.of(BigDecimal.ONE, BigDecimal.TWO, BigDecimal.valueOf(5));
+
     private final InsumoRepository insumoRepository;
     private final LoteRepository loteRepository;
     private final MovimientoRepository movimientoRepository;
@@ -152,8 +156,8 @@ public class InsumoService {
 
     /**
      * Los insumos que alimentan la pantalla de 3 toques: los mas movidos de los
-     * ultimos 30 dias primero, cada uno con las 3 cantidades de compra que mas
-     * se repiten. El que nunca se ha tocado va al final, por nombre.
+     * ultimos 30 dias primero, cada uno con las 3 cantidades de compra y las 3
+     * de uso que mas se repiten. El que nunca se ha tocado va al final, por nombre.
      */
     @Transactional(readOnly = true)
     public List<Frecuente> frecuentes(Long empresaId, int limite) {
@@ -169,20 +173,31 @@ public class InsumoService {
                         .comparingLong((Insumo i) -> -usosPorInsumo.getOrDefault(i.getId(), 0L))
                         .thenComparing(Insumo::getNombre))
                 .limit(limite)
-                .map(i -> new Frecuente(i, cantidadesFrecuentesDe(i)))
+                .map(i -> new Frecuente(
+                        i,
+                        frecuentesDe(movimientoRepository.cantidadesDeCompraFrecuentes(i.getId())),
+                        frecuentesDe(movimientoRepository.cantidadesDeUsoFrecuentes(i.getId()))))
                 .toList();
     }
 
-    private List<BigDecimal> cantidadesFrecuentesDe(Insumo insumo) {
-        return movimientoRepository.cantidadesDeCompraFrecuentes(insumo.getId()).stream()
+    /**
+     * Las cantidades que mas se repiten, o el relleno por defecto (D32) cuando
+     * el insumo todavia no tiene historia: la columna 2 de la pantalla de 3
+     * toques no puede salir vacia, porque entonces el unico camino es teclear.
+     */
+    private List<BigDecimal> frecuentesDe(List<Object[]> filas) {
+        List<BigDecimal> cantidades = filas.stream()
                 .map(fila -> (BigDecimal) fila[0])
                 .limit(CANTIDADES_FRECUENTES)
                 .toList();
+        return cantidades.isEmpty() ? CANTIDADES_POR_DEFECTO : cantidades;
     }
 
     public record Detalle(Insumo insumo, List<Lote> lotes, List<Movimiento> ultimosMovimientos) {
     }
 
-    public record Frecuente(Insumo insumo, List<BigDecimal> cantidadesFrecuentes) {
+    public record Frecuente(Insumo insumo,
+                           List<BigDecimal> cantidadesFrecuentes,
+                           List<BigDecimal> cantidadesUsoFrecuentes) {
     }
 }

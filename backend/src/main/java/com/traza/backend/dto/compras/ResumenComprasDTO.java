@@ -25,9 +25,14 @@ public record ResumenComprasDTO(List<CoberturaDTO> cobertura,
                                String nombre,
                                Unidad unidad,
                                BigDecimal stock,
+                               String stockEtiqueta,
                                BigDecimal consumoDiario,
+                               /** "usas ~4 kg al dia"; null cuando no hay datos. */
+                               String consumoEtiqueta,
                                Integer diasCobertura,
                                Integer minimoCubreDias,
+                               /** "Tu minimo de 20 kg te cubre 5 dias"; null sin datos. */
+                               String minimoCubreEtiqueta,
                                boolean hayDatos,
                                String etiqueta,
                                String nivel) {
@@ -42,8 +47,16 @@ public record ResumenComprasDTO(List<CoberturaDTO> cobertura,
                                  int lotesPerdidos,
                                  int lotesCerrados,
                                  BigDecimal cantidadPerdida,
+                                 /** "se botaron 2 de los ultimos 5 baldes". */
+                                 String resumenEtiqueta,
                                  BigDecimal compraTipica,
-                                 BigDecimal compraSugerida) {
+                                 BigDecimal compraSugerida,
+                                 /**
+                                  * "prueba comprando 3 baldes", o el aviso de
+                                  * "usala primero" cuando no hay consumo con
+                                  * el que sugerir una cantidad (D24).
+                                  */
+                                 String sugerenciaEtiqueta) {
     }
 
     /**
@@ -72,6 +85,8 @@ public record ResumenComprasDTO(List<CoberturaDTO> cobertura,
                                 String loteCodigo,
                                 String insumoNombre,
                                 BigDecimal cantidad,
+                                /** Ya pluralizada: "2 baldes". */
+                                String cantidadEtiqueta,
                                 Unidad unidad,
                                 String motivo) {
     }
