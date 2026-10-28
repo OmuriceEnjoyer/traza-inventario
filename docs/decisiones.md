@@ -89,6 +89,23 @@ Consecuencia en la UI: la lista de "qué se botó" enseña **eventos de pérdida
 
 ---
 
+## 28 de octubre de 2026 — F4b (registro, Alertas y Compras)
+
+Decidió: Rafael, sobre dos propuestas de Claude al planificar la F4b. Las dos
+salen de huecos que el prototipo no cubría.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D31** | **"Otro…" es solo del dueño.** Al encargado no se le muestra el botón de crear un insumo sobre la marcha; en su lugar va "¿Falta un insumo? Pídeselo al dueño". | `POST /insumos` es `hasRole('DUENO')`, y D16 obliga a fijar unidad, mínimo y costo de referencia, que son decisiones del dueño. Enseñar un botón que acaba en 403 es peor que no enseñarlo. |
+| **D32** | **Cantidades por defecto y "No vence".** Si un insumo no tiene compras ni usos todavía, los botones de cantidad son **1, 2 y 5**. Las cantidades de uso son las de los movimientos de `USO`, no las de compra. Y el paso 3 ofrece una quinta opción, **"No vence"**, además de las cuatro del prototipo. | Una columna vacía deja el teclado como único camino, que es justo lo que la pantalla de 3 toques quiere evitar. Se compra de cinco en cinco y se usa de uno en uno: ofrecer las de compra en "− Usé" obligaría a teclear siempre. Y un saco de papa no tiene fecha: inventarle una ensucia las alertas. |
+
+Consecuencia en la API: `InsumoFrecuenteDTO` manda `{valor, etiqueta}` y suma
+`cantidadesUsoFrecuentes`; `ItemCompraDTO` suma `usaVencimiento`, que dice si
+el insumo ha tenido alguna vez un lote con fecha, para preseleccionar
+"No vence" al marcar una compra.
+
+---
+
 ## Pendientes de decidir
 
 | Qué | Cuándo | Estado |

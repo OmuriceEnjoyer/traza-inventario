@@ -650,15 +650,31 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Objetivo:** cerrar el ciclo completo de uso.
 
-- [ ] **Registrar compra en 3 toques**: 3 columnas (`/insumos/frecuentes`, cantidades frecuentes, 4 opciones de vencimiento), resumen en una línea, Guardar; "Otro…" crea el insumo sobre la marcha
-- [ ] **− Usé**: el mismo patrón, sin la columna de vencimiento
-- [ ] **Alertas**: tarjetas de vencimiento ("Ya la usé" / "Se malogró") y de stock bajo ("Agregar a compras", que **solo navega** a `/compras` — D20, D22) + panel "Cómo te avisamos"
-- [ ] **Compras** (`/compras`, ambos roles): 4.1 lista de compras (checkboxes, cantidad sugerida, días que te dura, "Marcar como comprado" con fecha de vencimiento, "Enviar por WhatsApp" vía `wa.me`); 4.2 Cuánto te dura (+ "Ajustar mínimo"); 4.3 Qué estás comprando de más; 4.4 Lo que se botó (S/ solo dueño, comparación con la semana anterior); cada bloque con su línea de ayuda y su mensaje de "sin datos"
-- [ ] **Detalle de insumo**: editar insumo, editar lotes (cantidad y fecha — E7 #1) e historial del insumo (E7 #3)
+- [x] **Registrar compra en 3 toques**: 3 columnas (`/insumos/frecuentes`, cantidades frecuentes, 4 opciones de vencimiento), resumen en una línea, Guardar; "Otro…" crea el insumo sobre la marcha
+- [x] **− Usé**: el mismo patrón, sin la columna de vencimiento
+- [x] **Alertas**: tarjetas de vencimiento ("Ya la usé" / "Se malogró") y de stock bajo ("Agregar a compras", que **solo navega** a `/compras` — D20, D22) + panel "Cómo te avisamos"
+- [x] **Compras** (`/compras`, ambos roles): 4.1 lista de compras (checkboxes, cantidad sugerida, días que te dura, "Marcar como comprado" con fecha de vencimiento, "Enviar por WhatsApp" vía `wa.me`); 4.2 Cuánto te dura (+ "Ajustar mínimo"); 4.3 Qué estás comprando de más; 4.4 Lo que se botó (S/ solo dueño, comparación con la semana anterior); cada bloque con su línea de ayuda y su mensaje de "sin datos"
+- [x] **Detalle de insumo**: editar insumo, editar lotes (cantidad y fecha — E7 #1) e historial del insumo (E7 #3)
 
 **Terminado cuando:** se puede registrar una compra en 3 toques sin teclear, resolver una alerta desde Alertas, enviar la lista por WhatsApp, y ver en Compras cómo una merma aparece en "Lo que se botó" y cómo un uso cambia los días que te dura.
 
 **Cómo probarlo:** recorrido completo en el navegador partiendo de base vacía: crear restaurante → registrar 3 compras → registrar un uso → esperar/forzar alertas → resolver una → marcar otra como "Se malogró" → mirar Compras (con dueño y con encargado). Contar los toques de la compra: deben ser 3 + Guardar.
+
+**Cerrada el 28 de octubre de 2026.** Añadido sobre lo previsto: una quinta
+opción de vencimiento ("No vence", D32), cantidades de uso propias y un relleno
+por defecto cuando el insumo no tiene historia (D32), `usaVencimiento` en la
+lista de compras para preseleccionarla, y etiquetas nuevas en la API
+(`ItemCompraDTO`, `CoberturaDTO`, `SobrecompraDTO`, `ItemBotadoDTO`,
+`MovimientoResponseDTO`) más `GET /insumos/unidades`, para que ningún texto se
+arme en el frontend. El historial de un insumo pasó a incluir el de sus lotes:
+sin eso la pantalla salía casi siempre vacía, porque lo que se corrige es el
+lote. El mensaje de una alerta de vencimiento se recalcula al leerla; el
+guardado se congelaba el día que nació.
+
+Fuera: el "Deshacer" del toast sigue anotado para F5, y D26 (cuánto gastaste en
+compras) sigue sin implementarse, como estaba previsto. La marca de leídas es
+un botón "Marcar como leídas", no automática.
+
 
 ---
 

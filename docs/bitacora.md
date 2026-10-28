@@ -10,20 +10,25 @@ y antes de tocar nada.
 
 ---
 
-## 1. Dónde estamos (27 de octubre de 2026)
+## 1. Dónde estamos (28 de octubre de 2026)
 
 | Fase | Estado |
 |---|---|
 | F1 Trasplante | cerrada |
 | F2 Modelo de datos | cerrada |
 | F3 API REST | cerrada |
-| **F4a Inicio y Stock** | **cerrada** |
-| F4b 3 toques, Alertas, Compras | **siguiente** |
+| F4a Inicio y Stock | cerrada |
+| **F4b 3 toques, Alertas, Compras** | **cerrada** |
 | F5 Ajustes E7, F6 Despliegue, F7 Feria | pendientes |
 
-Cifras que conviene no perder: **35 endpoints** (ninguno sin `@PreAuthorize`),
-**134 pruebas** en verde (12 de integración con Testcontainers incluidas),
-**107 archivos `.java`** en `main`. Decisiones cerradas: **D1–D30**.
+Cifras que conviene no perder: **36 endpoints**, 34 con `@PreAuthorize` y los
+2 de login/registro públicos a propósito (el nuevo es `GET /insumos/unidades`);
+**141 pruebas** en verde, 12 de integración con Testcontainers incluidas.
+Decisiones cerradas: **D1–D32**.
+
+La F5 arranca con el frontend completo: Inicio, Stock, registro de compra y de
+uso en 3 toques, Alertas, Compras con sus cuatro bloques y el detalle de
+insumo con edición de lotes e historial.
 
 Los datos de demo tienen **6 insumos**, no los ~20 que imagina el prototipo: por
 eso Inicio dice "Todo bien: 1" y no 14. No es un error; se amplían en F5.
@@ -179,6 +184,20 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   `@Container` se para al acabar cada clase, pero Spring reutiliza el contexto y
   la siguiente clase apunta a un contenedor muerto.
 
+### Del entorno
+
+- **Git Bash convierte un argumento que empieza por `/` en una ruta de
+  Windows**: `node script.mjs /stock` le llega al script como
+  `C:/Program Files/Git/stock`. Se pasan sin la barra y se añade dentro.
+- **`spring-boot:run` no recarga clases nuevas**: después de cambiar un DTO o
+  un enum hay que reiniciar el backend, o la API contesta 500 con
+  `NoSuchMethodError`. Pasó tres veces en la F4b, siempre con el mismo síntoma.
+- Las capturas se toman con **Edge headless por CDP**
+  (`scripts/capturar.mjs`): inicia sesión por la API, mete el token en
+  `localStorage` y guarda la página entera. El puerto de depuración va
+  sorteado, y hay que atacar la pestaña `about:blank`: si se engancha a la
+  página de una extensión, Edge contesta "Cannot navigate to invalid URL".
+
 ### De React
 
 - La regla `react-hooks/set-state-in-effect` **no ve a través del `await`**.
@@ -186,6 +205,24 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   `eslint-disable` con su motivo solo en el efecto de montaje.
 - **`parseJwt` con `atob` rompe el UTF-8**: "Lucía Ñopo" salía como
   `lucÃ­aÃ±opo`. Va con `TextDecoder`.
+- **`new Date('2026-10-27')` es medianoche UTC** y, leída con los getters
+  locales, en Lima devuelve el 26. Las cuentas con fechas van en UTC
+  (`utils/fechas.ts`), y el día de hoy **siempre sale de la API**, nunca del
+  reloj del navegador.
+- Un `BigDecimal` **viaja como número JSON**, no como texto. Los tipos de la
+  F4a decían `string` y nadie lo notó hasta que hubo que mandar cantidades de
+  vuelta.
+
+### De los datos que se enseñan
+
+- **Un texto guardado envejece.** El mensaje de una alerta se congela cuando
+  nace: al día siguiente la tarjeta decía "En 6 días" y, justo debajo, la
+  etiqueta calculada al vuelo decía "En 5 días". Lo que se lee en pantalla sale
+  de los datos de hoy; lo guardado se queda para el historial.
+- **`GET /alertas` sin filtro devuelve también las resueltas.** La pantalla
+  pide `estado=ACTIVA`.
+- El historial de un insumo **no incluía el de sus lotes**, que es justo lo
+  que la gente corrige (E7 #1): salía casi siempre vacío.
 
 ---
 
@@ -224,18 +261,20 @@ Usuario de demo: `demo` / `Demo2026x` (la clave sale de `DEMO_PASSWORD`).
 
 ---
 
-## 8. Lo siguiente: F4b
+## 8. Lo siguiente: F5
 
-Cierra el ciclo de uso: la pantalla de **3 toques**, **Alertas** con sus acciones
-de un toque, **Compras** con sus cuatro bloques, y el **detalle de insumo** con
-la edición de lotes y su historial.
+Ajustes de E7, ayudas en pantalla y datos de demo. Lo que ya está anotado:
 
-Ya está listo para consumir: los 35 endpoints, `api/apiClient.ts` con sus
-interceptores, los tokens de diseño, el `Layout` responsive y los componentes
-(`EstadoBadge`, `BarraNivel`, `StatCard`, `PageHeader`, `MensajeError`).
+- **"Deshacer" de 5–10 s** en el toast de "Ya la usé" y de los registros: hoy
+  la única salida es corregir el lote desde el detalle del insumo.
+- **Más datos de demo**: con 6 insumos, "Todo bien" dice 1 y no los 14 del
+  prototipo, y casi todo sale "Aún estamos aprendiendo cuánto usas" porque solo
+  Pollo y Papa tienen 4 semanas de usos.
+- **D8** (importador de CSV) y **D26** (cuánto gastaste en compras), si sobra
+  tiempo.
+- El usuario `encargado` / `Demo2026x` se creó a mano para probar los roles; si
+  los datos de demo se recargan, hay que volver a crearlo o meterlo en el
+  cargador.
 
-Faltan por escribir `api/alertas.ts` y `api/compras.ts`, y sus tipos: en
-`types/index.ts` están los de Insumo, Lote, Movimiento e Inicio, no los de
-Alerta ni los del resumen de Compras.
-
-Pendiente anotado en F5: **"Deshacer" de 5–10 s** en el toast de "Ya la usé".
+Para probar las pantallas hay `scripts/capturar.mjs` (ver §5), que guarda
+`docs/capturas/*.jpg` a 1280 y 375 sin tocar el navegador a mano.
