@@ -15,6 +15,8 @@ public record LoteResponseDTO(Long id,
                               Unidad unidad,
                               BigDecimal cantidadInicial,
                               BigDecimal cantidadRestante,
+                              /** Ya pluralizada: "5 baldes", "1 balde". */
+                              String cantidadEtiqueta,
                               LocalDate fechaVencimiento,
                               LocalDate fechaRegistro,
                               Long diasParaVencer,

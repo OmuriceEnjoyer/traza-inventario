@@ -50,7 +50,8 @@ public class TrazaMapper {
                 .codigo(insumo.getCodigo())
                 .nombre(insumo.getNombre())
                 .unidad(insumo.getUnidad())
-                .unidadEtiqueta(insumo.getUnidad().etiqueta(stock))
+                .hayEtiqueta(cantidadConUnidad(stock, insumo.getUnidad()))
+                .minimoEtiqueta(cantidadConUnidad(insumo.getMinimo(), insumo.getUnidad()))
                 .minimo(insumo.getMinimo())
                 .stockActual(stock)
                 .estadoStock(estado)
@@ -61,6 +62,18 @@ public class TrazaMapper {
                 .costoUnitarioReferencia(insumo.getCostoUnitarioReferencia())
                 .activo(insumo.isActivo())
                 .build();
+    }
+
+    /**
+     * "5 baldes", "1 balde", "2.5 kg". La pluralizacion vive aqui y no en el
+     * frontend: la sabe el enum Unidad y no tiene por que repetirse.
+     */
+    public static String cantidadConUnidad(BigDecimal cantidad, Unidad unidad) {
+        if (cantidad == null) {
+            return null;
+        }
+        return "%s %s".formatted(
+                cantidad.stripTrailingZeros().toPlainString(), unidad.etiqueta(cantidad));
     }
 
     /** Color y palabra, siempre juntos (regla 2 de CLAUDE.md). */
@@ -95,6 +108,8 @@ public class TrazaMapper {
                 .unidad(lote.getInsumo().getUnidad())
                 .cantidadInicial(lote.getCantidadInicial())
                 .cantidadRestante(lote.getCantidadRestante())
+                .cantidadEtiqueta(cantidadConUnidad(
+                        lote.getCantidadRestante(), lote.getInsumo().getUnidad()))
                 .fechaVencimiento(lote.getFechaVencimiento())
                 .fechaRegistro(lote.getFechaRegistro())
                 .diasParaVencer(FechasUtil.diasParaVencer(lote.getFechaVencimiento(), hoy))

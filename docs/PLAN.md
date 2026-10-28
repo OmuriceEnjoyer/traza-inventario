@@ -624,15 +624,23 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 
 **Objetivo:** las dos pantallas que el usuario mira todos los días.
 
-- [ ] Paleta y tipografía del prototipo en `index.css` (tokens Tailwind v4)
-- [ ] `Layout` responsive: sidebar en escritorio, barra inferior en celular
-- [ ] `types/index.ts` reescrito; `api/insumos.ts`, `lotes.ts`, `movimientos.ts`, `alertas.ts`, `inicio.ts`, `compras.ts`
-- [ ] `StatCard` con variantes semánticas; `EstadoBadge` con color **y** palabra; `BarraNivel`
-- [ ] **Inicio**: 3 contadores — "Vencen esta semana", **"Por comprar"** (D13) y "Todo bien" — + lista "Vence primero" + "Ya la usé" en un toque
-- [ ] **Stock**: tabla Insumo · Hay · Mínimo · Nivel · Estado, buscador por nombre y código, "+ Compré" / "− Usé"
-- [ ] Estados de carga, vacío y error en ambas
+- [x] Paleta y tipografía del prototipo en `index.css` (tokens Tailwind v4)
+- [x] `Layout` responsive: sidebar en escritorio, barra inferior en celular
+- [x] `types/index.ts` reescrito; `api/inicio.ts`, `insumos.ts`, `movimientos.ts` (los de `alertas` y `compras` los escribe la F4b, que es donde se usan)
+- [x] `StatCard` con variantes semánticas; `EstadoBadge` con color **y** palabra; `BarraNivel`
+- [x] **Inicio**: 3 contadores — "Vencen esta semana", **"Por comprar"** (D13) y "Todo bien" — + lista "Vence primero" + "Ya la usé" en un toque
+- [x] **Stock**: tabla Insumo · Hay · Mínimo · Nivel · Estado, buscador por nombre y código, "+ Compré" / "− Usé"
+- [x] Estados de carga, vacío y error en ambas
 
 **Terminado cuando:** con la base en modo demo, Inicio muestra 3 / 2 / 14 en "Vencen esta semana" / "Por comprar" / "Todo bien" y la lista ordenada por vencimiento con los colores correctos; "Ya la usé" baja el stock sin recargar la página; Stock refleja los 5 insumos del prototipo con sus estados.
+
+> **F4a cerrada el 27 de octubre de 2026.** Con el perfil `demo`, Inicio muestra **3 / 2 / 1** (los datos de demo tienen 6 insumos, no los 20 del prototipo), la lista ordenada con Salsa en rojo y Crema y Mayonesa en ámbar, y Stock los 6 insumos con Pollo en "Stock bajo" y Aceite en "Queda poco". "Ya la usé" baja el contador y quita la fila sin recargar, y deja un toast con lo registrado. Capturas en `docs/capturas/`.
+>
+> **Contraste verificado**, y dos pares del prototipo no llegaban a 4.5:1: blanco sobre el terracota `#CB6843` (3.75:1) y terracota sobre tinta (4.23:1). Se añadieron `--color-acento-fuerte` `#B45532` para fondos con texto blanco (4.90:1) y `--color-acento-claro` `#D37F5F` para texto sobre la barra oscura (5.27:1). Sobre ámbar y sobre los fondos tenues el texto va en tinta: blanco sobre `#E0A82E` es 2.14:1.
+>
+> Tres campos nuevos en la API para no duplicar textos en el frontend (requisito 5): `Lote.cantidadEtiqueta`, `Insumo.hayEtiqueta` y `Insumo.minimoEtiqueta`, ya pluralizados por `Unidad.etiqueta()`.
+>
+> Cambio sobre el plan: los tres contadores van **en fila también en celular**. Apilados empujaban "Vence primero" fuera de pantalla, y la promesa de Inicio es verlo de un vistazo.
 
 **Cómo probarlo:** navegador a 1280px y a 375px (barra inferior visible, nada de scroll horizontal); registrar un uso y verificar que Inicio y Stock quedan consistentes.
 
@@ -665,6 +673,7 @@ Una fase = un commit (o unos pocos), con compilación verde y pruebas pasando, y
 - [ ] `/usuarios`: el dueño crea encargados
 - [ ] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo), con ~4 semanas de usos, un insumo con pérdidas repetidas (para "Qué estás comprando de más") y pérdidas en los últimos 7 días y en los 7 anteriores, todo relativo a la fecha de ejecución
 - [ ] Si sobra tiempo: "Cuánto gastaste en compras" (D26)
+- [ ] **Candidata: "Deshacer" de 5–10 s en el toast de "Ya la usé"**. Es un toque sin confirmación sobre algo que mueve el stock, y equivocarse de fila es fácil; hoy la única salida es editar el lote desde el detalle del insumo
 - [ ] Revisión de accesibilidad mínima: contraste, tamaño de toque ≥ 44 px, nunca solo color
 
 **Terminado cuando:** los 4 ajustes de E7 se pueden demostrar en vivo uno por uno, y alguien que nunca vio la app entiende cada sección sin explicación.

@@ -1,0 +1,103 @@
+import { Link } from 'react-router-dom';
+import { FilaVencimiento } from '../components/inicio/FilaVencimiento';
+import { EmptyState } from '../components/ui/EmptyState';
+import { MensajeError } from '../components/ui/MensajeError';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatCard } from '../components/ui/StatCard';
+import { useInicio } from '../hooks/useInicio';
+
+/** La fecha tal como la diría alguien: "martes 27 de octubre". */
+function fechaLarga(iso: string): string {
+  const fecha = new Date(`${iso}T00:00:00`);
+  return fecha.toLocaleDateString('es-PE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+}
+
+export function Inicio() {
+  const { inicio, cargando, error, recargar, usarLote, usando } = useInicio();
+
+  return (
+    <div>
+      <PageHeader
+        title="Inicio"
+        ayuda="Aquí ves lo que vence primero. Toca «Ya la usé» cuando lo uses."
+        aside={inicio ? fechaLarga(inicio.fecha) : undefined}
+      />
+
+      {error && <MensajeError mensaje={error} onReintentar={() => void recargar()} />}
+
+      {cargando && !inicio && (
+        <div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
+          <div className="mt-7 space-y-2">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
+        </div>
+      )}
+
+      {inicio && (
+        <>
+          {/* Los tres contadores cuentan insumos, no lotes (D5). El segundo se
+              llama "Por comprar" y no "Stock bajo" (D13). */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <StatCard
+              valor={inicio.vencenEstaSemana}
+              etiqueta="Vencen esta semana"
+              tono={inicio.vencenEstaSemana > 0 ? 'rojo' : 'neutro'}
+            />
+            <StatCard
+              valor={inicio.porComprar}
+              etiqueta="Por comprar"
+              tono={inicio.porComprar > 0 ? 'ambar' : 'neutro'}
+            />
+            <StatCard valor={inicio.todoBien} etiqueta="Todo bien" tono="verde" />
+          </div>
+
+          <section className="mt-7">
+            <h2 className="mb-3 font-display text-lg font-bold text-tinta">Vence primero</h2>
+
+            {inicio.vencePrimero.length === 0 ? (
+              <EmptyState
+                message="No hay nada por vencer"
+                description="Cuando registres una compra con fecha de vencimiento, aparecerá aquí."
+              />
+            ) : (
+              <>
+                <ul className="space-y-2">
+                  {inicio.vencePrimero.map((lote) => (
+                    <FilaVencimiento
+                      key={lote.id}
+                      lote={lote}
+                      onUsar={(l) => void usarLote(l)}
+                      usando={usando === lote.id}
+                    />
+                  ))}
+                </ul>
+
+                {/* D10: Inicio muestra 10, con un "ver todos". */}
+                {inicio.totalPorVencer > inicio.vencePrimero.length && (
+                  <Link
+                    to="/stock"
+                    className="mt-3 inline-block text-sm font-semibold text-acento-fuerte underline underline-offset-2"
+                  >
+                    Ver los {inicio.totalPorVencer} que vencen
+                  </Link>
+                )}
+              </>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

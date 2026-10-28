@@ -13,9 +13,12 @@ public record InsumoResponseDTO(Long id,
                                 String codigo,
                                 String nombre,
                                 Unidad unidad,
-                                String unidadEtiqueta,
                                 BigDecimal minimo,
+                                /** Ya pluralizada: "20 kg". */
+                                String minimoEtiqueta,
                                 BigDecimal stockActual,
+                                /** Ya pluralizada: "8 kg". */
+                                String hayEtiqueta,
                                 EstadoStock estadoStock,
                                 String estadoEtiqueta,
                                 int nivelPct,
