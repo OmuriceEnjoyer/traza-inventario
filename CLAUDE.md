@@ -8,6 +8,8 @@ Es el proyecto final del curso AD6100 Emprendimiento I (UTEC 2026-2). Lo desarro
 
 La especificación del producto está en `docs/producto.md` y los diseños en `docs/prototipo.pdf`. **Léelos antes de diseñar o implementar cualquier cosa.**
 
+Y lee `docs/bitacora.md`: cómo trabajamos, el estilo de código y commits, y las trampas que ya costaron tiempo una vez (proxies de Spring, lazy loading fuera de transacción, mockear filtros, Testcontainers…). Es lo que no cabe en los otros documentos.
+
 ## Estructura del repo (monorepo)
 ```
 backend/                 Spring Boot (API REST)
