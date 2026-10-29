@@ -90,6 +90,11 @@ rastro de lo que se eligió.
 5. Cuando termine, Render da una URL tipo `https://traza-backend.onrender.com`.
    Abrir `https://.../actuator/health` → tiene que decir `{"status":"UP"}`.
 
+> Si Render se queja de la clave `runtime:` al leer el Blueprint, cambiarla por
+> `env:` en `render.yaml` (son la misma opción; Render renombró la clave y
+> acepta una u otra según la versión del esquema). Es el único punto del archivo
+> que no he podido comprobar contra Render desde aquí.
+
 **Por panel, si el Blueprint falla**
 
 New → **Web Service** → el repositorio → Language **Docker**, Root Directory
