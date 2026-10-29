@@ -43,12 +43,22 @@ pueden volver a ver en el panel de Render.
 ## 1. Neon (la base)
 
 1. Entrar a [neon.tech](https://neon.tech) con GitHub → **Create project**.
-2. Nombre `traza`, PostgreSQL 16, región la más cercana (`AWS us-east-1` o
-   `us-west-2`). El plan es el **Free** y no caduca.
+2. Nombre `traza`, PostgreSQL 16, y **región `AWS US West 2 (Oregon)`**. El
+   plan es el **Free** y no caduca.
+
+   > La región que importa no es la cercana a Lima, sino la cercana al
+   > **backend**: cada pantalla hace varias consultas seguidas, y el viaje
+   > Render → base se paga en cada una. Render en su plan gratuito no tiene
+   > Sudamérica, y `render.yaml` lo pone en **Oregon**; con la base en São
+   > Paulo cada consulta cruzaría el continente dos veces. El celular habla
+   > con Vercel y con Render, nunca con Neon, así que São Paulo no le ahorra
+   > nada. Si algún día se mueve Render de región, hay que mover Neon con él.
+
+   Deja **Better Auth apagado**: Traza tiene su propia autenticación (D28).
 3. En **Connection string**, elegir el formato **Java / JDBC**. Sale algo así:
 
    ```
-   jdbc:postgresql://ep-algo-123456.us-east-1.aws.neon.tech/neondb?sslmode=require
+   jdbc:postgresql://ep-algo-123456.us-west-2.aws.neon.tech/neondb?sslmode=require
    ```
 
    - Copiar esa URL entera: es el valor de `SPRING_DATASOURCE_URL`.
