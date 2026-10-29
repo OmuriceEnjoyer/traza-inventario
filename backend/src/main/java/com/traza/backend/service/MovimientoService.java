@@ -222,6 +222,12 @@ public class MovimientoService {
         lote.setCantidadRestante(nueva);
         agotarSiVacio(lote, usuario, ahora);
         loteRepository.save(lote);
+
+        // Un ajuste mueve el stock igual que un uso, asi que tiene que avisar
+        // igual. Sin esto, deshacer un uso devolvia la cantidad pero dejaba la
+        // alerta de stock bajo colgada, diciendo "quedan 0" con el lote lleno;
+        // y lo mismo al corregir la cantidad de una compra desde la ficha.
+        eventPublisher.publishEvent(new StockChangedEvent(lote.getInsumo(), usuario, ahora));
         return movimiento;
     }
 

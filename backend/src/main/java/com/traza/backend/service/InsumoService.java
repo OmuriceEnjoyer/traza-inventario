@@ -118,15 +118,20 @@ public class InsumoService {
     public void desactivar(Long id, Usuario usuario) {
         Insumo insumo = obtener(id, usuario.getEmpresa().getId());
 
-        boolean tieneLotesVigentes = loteRepository
+        BigDecimal queda = loteRepository
                 .findByInsumoIdAndEstadoOrderByFechaVencimientoAsc(insumo.getId(), EstadoLote.VIGENTE)
                 .stream()
-                .anyMatch(l -> l.getCantidadRestante().signum() > 0);
+                .map(Lote::getCantidadRestante)
+                .filter(c -> c.signum() > 0)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        if (tieneLotesVigentes) {
+        if (queda.signum() > 0) {
+            // El mensaje sale tal cual en pantalla: tiene que decir que hacer,
+            // no nombrar un "lote", que es palabra nuestra y no de la cocina.
             throw new ConflictException(
-                    "No se puede eliminar '%s' porque todavía tiene lotes con cantidad"
-                            .formatted(insumo.getNombre()));
+                    "Todavía quedan %s %s. Úsalos o anótalos como merma antes de dejar de usarlo."
+                            .formatted(queda.stripTrailingZeros().toPlainString(),
+                                    insumo.getUnidad().etiqueta(queda)));
         }
 
         insumo.setActivo(false);

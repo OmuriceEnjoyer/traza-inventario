@@ -75,6 +75,7 @@ export function Registrar({ modo }: { modo: Modo }) {
   const [creandoInsumo, setCreandoInsumo] = useState(false);
   const [borrador, setBorrador] = useState<NuevoInsumo | null>(null);
   const [bajaDe, setBajaDe] = useState<number | null>(null);
+  const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   /* Dar de baja es del dueño (D31) y solo tiene sentido en la lista de
@@ -138,9 +139,16 @@ export function Registrar({ modo }: { modo: Modo }) {
     });
   };
 
-  /** Soltar todo lo tecleado y volver a Stock, sin dejar nada a medias. */
+  /**
+   * Soltar todo lo tecleado y volver a Stock. Si hay algo a medias pregunta
+   * antes, y pregunta en la pantalla: un diálogo del navegador no se parece a
+   * nada de lo que hay en Traza.
+   */
   const cancelar = () => {
-    if (hayCambios && !confirm('Tienes una compra a medio registrar. ¿La descartas?')) return;
+    if (hayCambios && !confirmandoSalida) {
+      setConfirmandoSalida(true);
+      return;
+    }
     navegar('/stock');
   };
 
@@ -328,13 +336,35 @@ export function Registrar({ modo }: { modo: Modo }) {
               {resumen ?? <span className="text-tinta-sue">Elige para ver el resumen aquí.</span>}
             </p>
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={cancelar}
-                className="toque rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
-              >
-                {hayCambios ? 'Cancelar y no guardar nada' : 'Cancelar'}
-              </button>
+              {confirmandoSalida ? (
+                <>
+                  <span className="self-center text-sm text-tinta">
+                    No se guardará nada de esto.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={cancelar}
+                    className="toque rounded-xl bg-rojo px-4 text-sm font-semibold text-superficie"
+                  >
+                    Salir igual
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmandoSalida(false)}
+                    className="toque rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
+                  >
+                    Seguir aquí
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={cancelar}
+                  className="toque rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
+                >
+                  Cancelar
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void guardar()}

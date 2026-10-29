@@ -105,6 +105,35 @@ class FlujosApiIntegracionTest extends AbstractPostgresContainerTest {
     }
 
     @Test
+    @DisplayName("deshacer un uso tambien se lleva la alerta que ese uso provoco")
+    void deshacerUnUsoCierraSuAlertaDeStockBajo() throws Exception {
+        String token = registrarRestaurante();
+        long culantro = crearInsumo(token, "Culantro", "GRAMO", 100, "0.02");
+        comprar(token, culantro, "200", null, "4.00");
+        assertThat(getJson("/api/v1/alertas?estado=ACTIVA", token))
+                .as("con 200 sobre un minimo de 100 no hay nada que avisar")
+                .isEmpty();
+
+        JsonNode uso = postOk("/api/v1/movimientos/uso", token,
+                """
+                {"insumoId":%d,"cantidad":200}
+                """.formatted(culantro), 201);
+        long movimiento = uso.get("movimientos").get(0).get("id").asLong();
+        assertThat(getJson("/api/v1/alertas?estado=ACTIVA", token))
+                .as("sin nada en la nevera, el aviso sale en el acto")
+                .hasSize(1);
+
+        postOk("/api/v1/movimientos/deshacer", token,
+                """
+                {"movimientoIds":[%d]}
+                """.formatted(movimiento), 200);
+
+        assertThat(getJson("/api/v1/alertas?estado=ACTIVA", token))
+                .as("el stock volvio: la alerta no puede seguir diciendo que quedan 0")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("si la compra falla, el insumo nuevo no se queda suelto (D39)")
     void insumoYCompraVanJuntosONoVan() throws Exception {
         String token = registrarRestaurante();
