@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { LogOut, UserCircle } from 'lucide-react';
+import { UserCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { MenuUsuario } from './MenuUsuario';
 import { DESTINOS } from './navegacion';
 
 /** La navegación en escritorio. En celular la sustituye la barra inferior. */
 export function Sidebar() {
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
 
   return (
     <aside className="hidden w-60 shrink-0 flex-col bg-tinta text-fondo md:flex">
@@ -44,14 +45,9 @@ export function Sidebar() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          className="toque flex w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-fondo/70 transition-colors hover:bg-superficie/10 hover:text-fondo"
-        >
-          <LogOut size={18} aria-hidden />
-          Cerrar sesión
-        </button>
+        {/* Usuarios, historial y cerrar sesion viven aqui, no en la barra:
+            la barra son los cuatro destinos de producto.md. */}
+        <MenuUsuario comoBoton />
       </div>
     </aside>
   );

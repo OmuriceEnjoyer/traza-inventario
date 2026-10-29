@@ -10,6 +10,8 @@ import { Registrar } from './pages/Registrar';
 import { Alertas } from './pages/Alertas';
 import { Compras } from './pages/Compras';
 import { InsumoDetalle } from './pages/InsumoDetalle';
+import { Usuarios } from './pages/Usuarios';
+import { Historial } from './pages/Historial';
 import { NotFound } from './pages/NotFound';
 
 /**
@@ -33,6 +35,9 @@ export default function App() {
               <Route path="/stock/usar" element={<Registrar modo="uso" />} />
               <Route path="/alertas" element={<Alertas />} />
               <Route path="/compras" element={<Compras />} />
+              {/* Fuera de la barra: son de la cuenta, no del dia a dia. */}
+              <Route path="/usuarios" element={<Usuarios />} />
+              <Route path="/historial" element={<Historial />} />
             </Route>
           </Route>
 

@@ -1,7 +1,7 @@
 import { Outlet } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { BarraInferior } from './BarraInferior';
+import { MenuUsuario } from './MenuUsuario';
 import { Sidebar } from './Sidebar';
 
 /**
@@ -10,7 +10,7 @@ import { Sidebar } from './Sidebar';
  * a partir de `md`.
  */
 export function Layout() {
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
 
   return (
     <div className="flex min-h-screen bg-fondo">
@@ -23,14 +23,7 @@ export function Layout() {
             <p className="font-display text-xl font-bold text-tinta">Traza</p>
             <p className="text-xs text-tinta-sue">{user?.username ?? ''}</p>
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Cerrar sesión"
-            className="toque flex items-center justify-center rounded-xl text-tinta-sue"
-          >
-            <LogOut size={20} aria-hidden />
-          </button>
+          <MenuUsuario />
         </header>
 
         {/* El padding de abajo deja sitio a la barra inferior para que no

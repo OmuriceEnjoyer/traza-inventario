@@ -340,3 +340,25 @@ export interface Cambio {
   valorAnterior: string | null;
   valorNuevo: string | null;
 }
+
+// --- usuarios ---------------------------------------------------------------
+
+/** Un usuario del restaurante, tal como lo lista el dueño. */
+export interface Usuario {
+  id: number;
+  username: string;
+  nombre: string;
+  email: string;
+  role: Rol;
+  rolEtiqueta: string;
+  enabled: boolean;
+}
+
+export interface UsuarioNuevo {
+  username: string;
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  role: Rol;
+}

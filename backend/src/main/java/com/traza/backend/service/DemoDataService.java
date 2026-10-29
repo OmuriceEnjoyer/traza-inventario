@@ -17,7 +17,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.stream.Collectors;
 
 /**
  * El restaurante de ejemplo: una pollería con 19 insumos y cuatro semanas de
@@ -233,6 +235,7 @@ public class DemoDataService {
         // stock bajo ya las fue creando el listener con cada uso.
         crearAlertasDeVencimiento(empresa, hoy);
         fecharAlertas(empresa, hoy, duenio);
+        fecharHistorial(empresa);
 
         Resumen resumen = new Resumen(empresa.getNombre(),
                 insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(empresa.getId()).size(),
@@ -448,6 +451,30 @@ public class DemoDataService {
             }
         }
         alertaRepository.saveAll(alertas);
+    }
+
+    /**
+     * El historial también nace hoy, y en pantalla quedaba "Registró la compra
+     * de vinagre" con la fecha de hoy al lado de un lote comprado hace tres
+     * semanas. Cada alta se fecha el día en que se registró su lote.
+     */
+    private void fecharHistorial(Empresa empresa) {
+        Map<Long, LocalDate> registroDeLote = loteRepository.findByEmpresaId(empresa.getId())
+                .stream()
+                .collect(Collectors.toMap(Lote::getId, Lote::getFechaRegistro));
+
+        List<CambioRegistro> cambios = cambioRepository
+                .findByEmpresaIdOrderByFechaDesc(empresa.getId());
+        for (CambioRegistro cambio : cambios) {
+            if (cambio.getTipoEntidad() != TipoEntidad.LOTE) {
+                continue;
+            }
+            LocalDate dia = registroDeLote.get(cambio.getEntidadId());
+            if (dia != null) {
+                cambio.setFecha(dia.atTime(7, 30));
+            }
+        }
+        cambioRepository.saveAll(cambios);
     }
 
     // --- utilidades ---------------------------------------------------------
