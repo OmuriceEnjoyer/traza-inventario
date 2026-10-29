@@ -4,6 +4,7 @@ import com.traza.backend.entity.*;
 import com.traza.backend.event.StockChangedEvent;
 import com.traza.backend.exception.BadRequestException;
 import com.traza.backend.exception.InsufficientStockException;
+import com.traza.backend.exception.ResourceNotFoundException;
 import com.traza.backend.repository.LoteRepository;
 import com.traza.backend.repository.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,8 +34,12 @@ public class MovimientoService {
     private final MovimientoRepository movimientoRepository;
     private final LoteRepository loteRepository;
     private final AlertaService alertaService;
+    private final HistorialService historialService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+
+    /** Más allá de esto se corrige desde el detalle del insumo, no se deshace. */
+    private static final int MINUTOS_PARA_DESHACER = 10;
 
     // --- uso ---------------------------------------------------------------
 
@@ -218,6 +223,95 @@ public class MovimientoService {
         agotarSiVacio(lote, usuario, ahora);
         loteRepository.save(lote);
         return movimiento;
+    }
+
+    // --- deshacer -----------------------------------------------------------
+
+    /**
+     * Deshace uno o varios movimientos recién registrados: el "Deshacer" que
+     * sale en el aviso durante unos segundos.
+     *
+     * <p><strong>No borra nada.</strong> Crea un ajuste de entrada que devuelve
+     * la cantidad al lote, marca el original como revertido y lo deja en el
+     * historial. Borrarlo haría imposible distinguir "me equivoqué y lo
+     * deshice" de "nunca pasó", que es justo lo que E7 #3 quiere poder contar.
+     *
+     * <p>Van varios ids porque un uso puede repartirse entre lotes por FEFO:
+     * deshacer la mitad dejaría el stock a medias.
+     *
+     * <p>La ventana del servidor (10 minutos) es mayor que la del botón (unos
+     * segundos) a propósito: el botón es una comodidad de la pantalla, el
+     * límite de verdad lo pone el backend.
+     */
+    @Transactional
+    public List<Movimiento> deshacer(List<Long> movimientoIds, Usuario usuario, Long empresaId) {
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        List<Movimiento> deshechos = new ArrayList<>();
+
+        for (Long id : movimientoIds) {
+            Movimiento original = movimientoRepository.findByIdAndEmpresaId(id, empresaId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Movimiento con id=" + id + " no encontrado en su empresa"));
+            deshacerUno(original, usuario, ahora);
+            deshechos.add(original);
+        }
+        return deshechos;
+    }
+
+    private void deshacerUno(Movimiento original, Usuario usuario, LocalDateTime ahora) {
+        if (original.getTipo() != TipoMovimiento.USO && original.getTipo() != TipoMovimiento.MERMA) {
+            throw new BadRequestException(
+                    "Solo se puede deshacer un uso o una merma, no " + original.getTipo());
+        }
+        if (original.isRevertido()) {
+            throw new BadRequestException("Ese registro ya se deshizo");
+        }
+        if (original.getFecha().isBefore(ahora.minusMinutes(MINUTOS_PARA_DESHACER))) {
+            throw new BadRequestException(
+                    "Ya pasó el tiempo para deshacerlo. Corrígelo desde el detalle del insumo.");
+        }
+        Lote lote = original.getLote();
+        if (lote == null) {
+            throw new BadRequestException("Ese registro no apunta a una compra concreta");
+        }
+
+        // Si el movimiento cerró el lote, hay que reabrirlo antes de devolverle
+        // la cantidad: un lote cerrado no admite movimientos.
+        boolean loCerroEsteMovimiento = lote.estaCerrado()
+                && lote.getFechaCierre() != null
+                && !lote.getFechaCierre().isBefore(original.getFecha());
+        if (loCerroEsteMovimiento) {
+            lote.reabrir();
+            loteRepository.save(lote);
+        }
+
+        BigDecimal anterior = lote.getCantidadRestante();
+        Movimiento ajuste = registrarAjuste(
+                lote, anterior, anterior.add(original.getCantidad()), usuario, ahora);
+        if (ajuste != null) {
+            ajuste.setNota("Deshacer: %s de %s".formatted(
+                    original.getTipo() == TipoMovimiento.MERMA ? "merma" : "uso",
+                    original.getInsumo().getNombre()));
+            movimientoRepository.save(ajuste);
+        }
+
+        original.setRevertido(true);
+        original.setMovimientoReversionId(ajuste == null ? null : ajuste.getId());
+        movimientoRepository.save(original);
+
+        // La alerta que este movimiento resolvió vuelve a estar pendiente.
+        alertaService.reabrirLasResueltasPor(original, ahora);
+
+        // Queda en el historial del lote: "Corrigió lo registrado: Uso de 5
+        // baldes → deshecho".
+        historialService.edicionDe(TipoEntidad.LOTE, lote.getId(), lote.getCodigo(),
+                        lote.getEmpresa(), usuario)
+                .campo("Lo registrado",
+                        "%s de %s".formatted(
+                                original.getTipo() == TipoMovimiento.MERMA ? "Se malogró" : "Uso",
+                                original.getCantidad().stripTrailingZeros().toPlainString()),
+                        "deshecho")
+                .guardar();
     }
 
     // --- interno ------------------------------------------------------------

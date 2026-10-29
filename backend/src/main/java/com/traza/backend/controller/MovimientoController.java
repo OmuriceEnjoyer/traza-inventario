@@ -73,6 +73,22 @@ public class MovimientoController {
                 .body(resultado(movimientos, lote.getInsumo()));
     }
 
+    /**
+     * Deshace lo que se acaba de registrar: el boton del aviso.
+     *
+     * <p>No borra el movimiento. Crea un ajuste que devuelve la cantidad al
+     * lote, lo marca como revertido y lo deja en el historial; las alertas que
+     * se habian cerrado vuelven a estar pendientes.
+     */
+    @PostMapping("/deshacer")
+    @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
+    public ResponseEntity<List<MovimientoResponseDTO>> deshacer(
+            @Valid @RequestBody DeshacerRequestDTO request,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(mapper.aMovimientos(movimientoService.deshacer(
+                request.getMovimientoIds(), usuario, usuario.getEmpresa().getId())));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('DUENO','ENCARGADO')")
     public ResponseEntity<List<MovimientoResponseDTO>> listar(

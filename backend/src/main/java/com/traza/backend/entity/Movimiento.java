@@ -72,4 +72,23 @@ public class Movimiento {
 
     @Column(length = 200)
     private String nota;
+
+    /**
+     * Deshecho desde el aviso de "Deshacer".
+     *
+     * <p>No se borra el movimiento: queda, marcado, y con un ajuste
+     * compensatorio al lado. Borrarlo dejaría el historial mintiendo —"esto
+     * nunca pasó"— y es justo lo que E7 #3 pide poder ver.
+     *
+     * <p>Lo que sí cambia es quién lo cuenta: "Lo que se botó" (D25) y "Cuánto
+     * te dura" (D23) suman solo los que no están revertidos, o una merma
+     * deshecha seguiría figurando como pérdida.
+     */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean revertido = false;
+
+    /** El ajuste que lo deshizo, para poder seguir el rastro en los dos sentidos. */
+    @Column(name = "movimiento_reversion_id")
+    private Long movimientoReversionId;
 }

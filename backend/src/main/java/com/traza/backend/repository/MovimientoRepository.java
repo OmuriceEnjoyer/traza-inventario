@@ -32,9 +32,13 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
     @EntityGraph(attributePaths = {"insumo", "lote", "usuario", "alertaOrigen"})
     List<Movimiento> findByEmpresaIdAndInsumoIdOrderByFechaDesc(Long empresaId, Long insumoId);
 
-    /** Movimientos de un tipo en una ventana: la base de D23 (consumo) y D25 (mermas). */
+    /**
+     * Movimientos de un tipo en una ventana: la base de D23 (consumo) y D25
+     * (mermas). <strong>Sin los revertidos</strong>: lo que se deshizo no
+     * cuenta como consumo ni como pérdida.
+     */
     @EntityGraph(attributePaths = {"insumo", "lote"})
-    List<Movimiento> findByEmpresaIdAndTipoAndFechaBetween(
+    List<Movimiento> findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(
             Long empresaId, TipoMovimiento tipo, LocalDateTime desde, LocalDateTime hasta);
 
     List<Movimiento> findByEmpresaIdAndTipoInAndFechaBetween(

@@ -54,7 +54,7 @@ class ResumenComprasServiceTest {
         when(insumoService.activosDe(anyLong())).thenReturn(List.of(crema));
         when(stockService.stockPorInsumo(anyLong()))
                 .thenReturn(Map.of(crema.getId(), new BigDecimal("3")));
-        when(movimientoRepository.findByEmpresaIdAndTipoAndFechaBetween(anyLong(), any(), any(), any()))
+        when(movimientoRepository.findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(anyLong(), any(), any(), any()))
                 .thenReturn(List.of());
         when(movimientoRepository.primerMovimientoPorInsumo(anyLong())).thenReturn(List.of());
         when(loteRepository.cerradosEntre(anyLong(), any(), any())).thenReturn(List.of());
@@ -89,7 +89,7 @@ class ResumenComprasServiceTest {
         @DisplayName("suma también las mermas registradas a mano")
         void sumaMermas() {
             Lote lote = TestDatos.lote(crema, 2L, "5", HOY.plusDays(10));
-            when(movimientoRepository.findByEmpresaIdAndTipoAndFechaBetween(
+            when(movimientoRepository.findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(
                     anyLong(), eq(TipoMovimiento.MERMA), any(), any()))
                     .thenReturn(List.of(TestDatos.movimiento(crema, lote, TipoMovimiento.MERMA,
                             "1", "15.00", HOY.minusDays(2).atTime(12, 0))));
@@ -174,7 +174,7 @@ class ResumenComprasServiceTest {
     @DisplayName("con historia suficiente, la cobertura sale en días")
     void coberturaConDatos() {
         Lote lote = TestDatos.lote(crema, 2L, "10", HOY.plusDays(20));
-        when(movimientoRepository.findByEmpresaIdAndTipoAndFechaBetween(
+        when(movimientoRepository.findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(
                 anyLong(), eq(TipoMovimiento.USO), any(), any()))
                 .thenReturn(List.of(
                         TestDatos.movimiento(crema, lote, TipoMovimiento.USO, "7", "105.00",

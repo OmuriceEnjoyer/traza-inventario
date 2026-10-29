@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -115,6 +116,30 @@ public class AlertaService {
     public Alerta resolver(Alerta alerta, EstadoAlerta resultado, Usuario usuario, LocalDateTime ahora) {
         alerta.resolver(resultado, usuario, ahora);
         return alertaRepository.save(alerta);
+    }
+
+    /**
+     * Vuelve a dejar pendientes las alertas que ese movimiento había resuelto:
+     * se deshizo lo que las cerró.
+     *
+     * <p>Son las del lote que se cerraron en el mismo instante que el
+     * movimiento (D14: comparten marca de tiempo) y, si el movimiento nació de
+     * tocar el botón de una alerta, también esa.
+     */
+    @Transactional
+    public void reabrirLasResueltasPor(Movimiento movimiento, LocalDateTime ahora) {
+        List<Alerta> candidatas = new ArrayList<>(
+                alertaRepository.findByLoteId(movimiento.getLote().getId()));
+        if (movimiento.getAlertaOrigen() != null) {
+            candidatas.add(movimiento.getAlertaOrigen());
+        }
+        List<Alerta> reabiertas = candidatas.stream()
+                .filter(a -> !a.estaActiva())
+                .filter(a -> a.getFechaResolucion() != null
+                        && !a.getFechaResolucion().isBefore(movimiento.getFecha()))
+                .peek(Alerta::reabrir)
+                .toList();
+        alertaRepository.saveAll(reabiertas);
     }
 
     /**

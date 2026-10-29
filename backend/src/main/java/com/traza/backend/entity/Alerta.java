@@ -85,6 +85,18 @@ public class Alerta {
         this.fechaResolucion = ahora;
     }
 
+    /**
+     * Vuelve a dejarla pendiente: se deshizo lo que la había resuelto.
+     *
+     * <p>No se crea una alerta nueva: es la misma, y su {@code createdAt}
+     * sigue diciendo cuándo saltó de verdad.
+     */
+    public void reabrir() {
+        this.estado = EstadoAlerta.ACTIVA;
+        this.usuarioResolucion = null;
+        this.fechaResolucion = null;
+    }
+
     @PrePersist
     @PreUpdate
     private void validarConsistenciaEmpresa() {

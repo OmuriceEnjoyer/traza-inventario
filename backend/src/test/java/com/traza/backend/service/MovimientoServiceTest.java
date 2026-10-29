@@ -34,6 +34,8 @@ class MovimientoServiceTest {
     @Mock private MovimientoRepository movimientoRepository;
     @Mock private LoteRepository loteRepository;
     @Mock private AlertaService alertaService;
+    @Mock private HistorialService historialService;
+    @Mock private com.traza.backend.repository.CambioRegistroRepository cambioRepository;
     @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     private MovimientoService servicio;
@@ -47,7 +49,15 @@ class MovimientoServiceTest {
         pollo = TestDatos.insumo(empresa);
         usuario = TestDatos.duenio(empresa);
         servicio = new MovimientoService(movimientoRepository, loteRepository,
-                alertaService, eventPublisher, TestDatos.reloj());
+                alertaService, historialService, eventPublisher, TestDatos.reloj());
+        // El historial se graba con un constructor encadenado; en estas pruebas
+        // solo importa que no reviente.
+        // La edicion se arma encadenando metodos de una clase interna, asi que
+        // es mas simple darle un HistorialService de verdad con el repositorio
+        // mockeado que intentar mockear la cadena.
+        when(historialService.edicionDe(any(), any(), any(), any(), any()))
+                .thenReturn(new HistorialService(cambioRepository, TestDatos.reloj())
+                        .edicionDe(TipoEntidad.LOTE, 1L, "L0001", empresa, usuario));
         when(movimientoRepository.save(any(Movimiento.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
         when(loteRepository.save(any(Lote.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -327,5 +337,94 @@ class MovimientoServiceTest {
         assertThat(movimientos.get(0).getLote()).isEqualTo(queVence);
         assertThat(movimientos.get(1).getLote()).isEqualTo(noVence);
         assertThat(noVence.getCantidadRestante()).isEqualByComparingTo("3");
+    }
+
+    @Nested
+    @DisplayName("Deshacer: se compensa, no se borra")
+    class Deshacer {
+
+        private Movimiento usoDe(Lote lote, String cantidad) {
+            Movimiento uso = Movimiento.builder()
+                    .id(500L)
+                    .empresa(empresa)
+                    .insumo(pollo)
+                    .lote(lote)
+                    .tipo(TipoMovimiento.USO)
+                    .cantidad(new BigDecimal(cantidad))
+                    .valorizado(new BigDecimal("10.00"))
+                    .fecha(TestDatos.reloj().instant().atZone(TestDatos.reloj().getZone())
+                            .toLocalDateTime())
+                    .build();
+            when(movimientoRepository.findByIdAndEmpresaId(500L, empresa.getId()))
+                    .thenReturn(java.util.Optional.of(uso));
+            return uso;
+        }
+
+        @Test
+        @DisplayName("la cantidad vuelve al lote con un ajuste, y el original queda marcado")
+        void devuelveLaCantidadYDejaRastro() {
+            Lote lote = TestDatos.lote(pollo, 1L, "7", HOY.plusDays(3));
+            Movimiento uso = usoDe(lote, "3");
+
+            servicio.deshacer(List.of(500L), usuario, empresa.getId());
+
+            assertThat(lote.getCantidadRestante())
+                    .as("vuelven los 3 que se habian usado")
+                    .isEqualByComparingTo("10");
+            assertThat(uso.isRevertido()).isTrue();
+            assertThat(movimientosGrabados())
+                    .extracting(Movimiento::getTipo)
+                    .as("el original se queda; al lado aparece el ajuste que lo compensa")
+                    .contains(TipoMovimiento.AJUSTE_ENTRADA);
+        }
+
+        @Test
+        @DisplayName("un lote que el uso habia agotado se reabre")
+        void reabreElLoteAgotado() {
+            Lote lote = TestDatos.lote(pollo, 1L, "0", HOY.plusDays(3));
+            lote.cerrar(EstadoLote.AGOTADO, HOY.atTime(12, 0));
+            Movimiento uso = usoDe(lote, "5");
+
+            servicio.deshacer(List.of(500L), usuario, empresa.getId());
+
+            assertThat(lote.getEstado()).isEqualTo(EstadoLote.VIGENTE);
+            assertThat(lote.getCantidadRestante()).isEqualByComparingTo("5");
+            verify(alertaService).reabrirLasResueltasPor(eq(uso), any());
+        }
+
+        @Test
+        @DisplayName("no se deshace dos veces")
+        void noSeDeshaceDosVeces() {
+            Lote lote = TestDatos.lote(pollo, 1L, "7", HOY.plusDays(3));
+            Movimiento uso = usoDe(lote, "3");
+            uso.setRevertido(true);
+
+            assertThatThrownBy(() -> servicio.deshacer(List.of(500L), usuario, empresa.getId()))
+                    .isInstanceOf(com.traza.backend.exception.BadRequestException.class)
+                    .hasMessageContaining("ya se deshizo");
+        }
+
+        @Test
+        @DisplayName("pasada la ventana ya no se deshace: se corrige desde el insumo")
+        void pasadaLaVentanaNoSeDeshace() {
+            Lote lote = TestDatos.lote(pollo, 1L, "7", HOY.plusDays(3));
+            Movimiento uso = usoDe(lote, "3");
+            uso.setFecha(uso.getFecha().minusHours(2));
+
+            assertThatThrownBy(() -> servicio.deshacer(List.of(500L), usuario, empresa.getId()))
+                    .isInstanceOf(com.traza.backend.exception.BadRequestException.class)
+                    .hasMessageContaining("tiempo");
+        }
+
+        @Test
+        @DisplayName("una compra no se deshace por aqui")
+        void unaCompraNoSeDeshace() {
+            Lote lote = TestDatos.lote(pollo, 1L, "7", HOY.plusDays(3));
+            Movimiento compra = usoDe(lote, "3");
+            compra.setTipo(TipoMovimiento.COMPRA);
+
+            assertThatThrownBy(() -> servicio.deshacer(List.of(500L), usuario, empresa.getId()))
+                    .isInstanceOf(com.traza.backend.exception.BadRequestException.class);
+        }
     }
 }

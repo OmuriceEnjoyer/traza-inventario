@@ -74,7 +74,7 @@ public class ResumenComprasService {
         LocalDateTime hasta = hoy.plusDays(1).atStartOfDay();
 
         Map<Long, List<BigDecimal>> usosPorInsumo = movimientoRepository
-                .findByEmpresaIdAndTipoAndFechaBetween(empresaId, TipoMovimiento.USO, desde, hasta)
+                .findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(empresaId, TipoMovimiento.USO, desde, hasta)
                 .stream()
                 .collect(Collectors.groupingBy(m -> m.getInsumo().getId(),
                         Collectors.mapping(Movimiento::getCantidad, Collectors.toList())));
@@ -140,7 +140,7 @@ public class ResumenComprasService {
 
     private Map<Long, BigDecimal> mermaPorLote(Long empresaId, LocalDateTime desde, LocalDateTime hasta) {
         return movimientoRepository
-                .findByEmpresaIdAndTipoAndFechaBetween(empresaId, TipoMovimiento.MERMA, desde, hasta)
+                .findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(empresaId, TipoMovimiento.MERMA, desde, hasta)
                 .stream()
                 .filter(m -> m.getLote() != null)
                 .collect(Collectors.groupingBy(m -> m.getLote().getId(),
@@ -192,7 +192,7 @@ public class ResumenComprasService {
         List<EventoPerdida> eventos = new ArrayList<>();
 
         movimientoRepository
-                .findByEmpresaIdAndTipoAndFechaBetween(empresaId, TipoMovimiento.MERMA, desde, hasta)
+                .findByEmpresaIdAndTipoAndRevertidoFalseAndFechaBetween(empresaId, TipoMovimiento.MERMA, desde, hasta)
                 .forEach(m -> eventos.add(new EventoPerdida(
                         m.getInsumo().getNombre(),
                         m.getLote() == null ? null : m.getLote().getCodigo(),

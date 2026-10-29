@@ -40,4 +40,7 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
     void deleteByEmpresaId(Long empresaId);
 
     long countByEmpresaId(Long empresaId);
+
+    /** Todas las de un lote, en cualquier estado: para reabrir lo que se deshizo. */
+    List<Alerta> findByLoteId(Long loteId);
 }
