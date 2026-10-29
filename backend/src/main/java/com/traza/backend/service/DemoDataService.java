@@ -152,8 +152,20 @@ public class DemoDataService {
                 .orElse(false);
     }
 
+    /**
+     * ¿Está ya el restaurante de ejemplo en la base?
+     *
+     * <p>Con el servicio durmiéndose y despertándose (D37), el cargador corre
+     * en <strong>cada</strong> arranque, así que esta pregunta es lo único que
+     * separa "la demo sigue como la dejé" de "la demo se regeneró sola a mitad
+     * de la feria". Se mira la empresa, que es lo que de verdad se crea; el
+     * usuario se comprueba también porque un reinicio cortado a medias podría
+     * haber dejado uno de los dos sin el otro, y en ese caso tampoco hay que
+     * generar encima.
+     */
     public boolean yaCargada() {
-        return usuarioRepository.existsByUsername(USUARIO_DUENIO);
+        return empresaRepository.existsByNombre(EMPRESA)
+                || usuarioRepository.existsByUsername(USUARIO_DUENIO);
     }
 
     /** Carga la demo si no estaba. Devuelve null si falta la clave. */

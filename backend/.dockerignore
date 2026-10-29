@@ -1,0 +1,7 @@
+# Lo que no tiene que entrar en el contexto de build.
+target/
+.env
+.env.*
+!.env.example
+*.log
+.mvn/wrapper/maven-wrapper.jar

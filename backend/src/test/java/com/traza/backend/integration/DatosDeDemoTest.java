@@ -189,6 +189,38 @@ class DatosDeDemoTest extends AbstractPostgresContainerTest {
         assertThat(encargado.getEmpresa().getId()).isEqualTo(duenio.getEmpresa().getId());
     }
 
+    /**
+     * En Railway el servicio se duerme y vuelve a arrancar (D37), así que el
+     * cargador se ejecuta muchas veces al día. Si no fuera idempotente, cada
+     * despertar duplicaría el restaurante o lo regeneraría a mitad de una
+     * demostración.
+     */
+    @Test
+    @DisplayName("arrancar otra vez no duplica ni regenera la demo")
+    void arrancarDosVecesNoTocaNada() {
+        Long empresaId = empresa.getId();
+        long insumos = insumoRepository.count();
+        long lotes = loteRepository.count();
+        long movimientos = movimientoRepository.count();
+        long alertas = alertaRepository.count();
+        long usuarios = usuarioRepository.count();
+
+        assertThat(demoDataService.cargarSiHaceFalta())
+                .as("ya estaba cargada: no genera nada y lo dice devolviendo null")
+                .isNull();
+        assertThat(demoDataService.cargarSiHaceFalta()).isNull();
+
+        assertThat(empresaRepository.findAll())
+                .as("una sola empresa de demo, y la misma de antes")
+                .filteredOn(e -> e.getId().equals(empresaId))
+                .hasSize(1);
+        assertThat(insumoRepository.count()).isEqualTo(insumos);
+        assertThat(loteRepository.count()).isEqualTo(lotes);
+        assertThat(movimientoRepository.count()).isEqualTo(movimientos);
+        assertThat(alertaRepository.count()).isEqualTo(alertas);
+        assertThat(usuarioRepository.count()).isEqualTo(usuarios);
+    }
+
     @Test
     @DisplayName("reiniciar deja la misma foto: la demo se puede ensayar")
     void reiniciarEsRepetible() {

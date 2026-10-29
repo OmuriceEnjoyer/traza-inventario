@@ -15,6 +15,9 @@ public interface EmpresaRepository extends JpaRepository<Empresa, Long> {
 
     boolean existsByRuc(String ruc);
 
+    /** Lo usa el cargador de la demo para no regenerarla en cada arranque (D37). */
+    boolean existsByNombre(String nombre);
+
     /**
      * Bloquea la fila de la empresa para tomar el siguiente codigo correlativo
      * sin que dos altas simultaneas se pisen. La unique constraint
