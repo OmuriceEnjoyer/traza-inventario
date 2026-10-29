@@ -12,7 +12,7 @@ export function Sidebar() {
     <aside className="hidden w-60 shrink-0 flex-col bg-tinta text-fondo md:flex">
       <div className="px-6 py-7">
         <p className="font-display text-2xl font-bold text-fondo">Traza</p>
-        <p className="mt-1 text-xs text-acento-claro">Lo que vence y lo que se acaba</p>
+        <p className="mt-1 text-xs text-acento-claro">Que no se te venza ni te falte</p>
       </div>
 
       <nav aria-label="Secciones" className="flex-1 space-y-1 px-3">

@@ -1,5 +1,7 @@
 # Traza
 
+> Que no se te venza ni te falte.
+
 Control de inventario para restaurantes pequeños: avisa qué insumos **vencen** en los
 próximos días y cuáles se están **acabando**, sin que haya que aprender un programa nuevo.
 

@@ -21,7 +21,7 @@ export function Alertas() {
     <div>
       <PageHeader
         title="Alertas"
-        ayuda="Lo que vence y lo que se acaba. Resuelve cada aviso con un toque."
+        ayuda="Lo que está por vencer y lo que se está acabando. Resuelve cada aviso con un toque."
         aside={nuevas > 0 ? `${nuevas} ${nuevas === 1 ? 'aviso nuevo' : 'avisos nuevos'}` : null}
         acciones={
           nuevas > 0 ? (
