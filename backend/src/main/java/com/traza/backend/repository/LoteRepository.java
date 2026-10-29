@@ -119,4 +119,9 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
     /** Todos los lotes de la empresa: vida útil y compra típica de D24. */
     @EntityGraph(attributePaths = {"insumo"})
     List<Lote> findByEmpresaId(Long empresaId);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
+
+    long countByEmpresaId(Long empresaId);
 }

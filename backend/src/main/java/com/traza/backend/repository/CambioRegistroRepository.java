@@ -26,4 +26,7 @@ public interface CambioRegistroRepository extends JpaRepository<CambioRegistro, 
 
     List<CambioRegistro> findByEmpresaIdAndFechaBetweenOrderByFechaDesc(
             Long empresaId, LocalDateTime desde, LocalDateTime hasta);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
 }

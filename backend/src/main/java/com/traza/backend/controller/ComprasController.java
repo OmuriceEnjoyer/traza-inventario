@@ -169,10 +169,11 @@ public class ComprasController {
                 .lotesPerdidos(detalle.lotesPerdidos())
                 .lotesCerrados(detalle.lotesCerrados())
                 .cantidadPerdida(detalle.cantidadPerdida())
-                // "se botaron 2 de los ultimos 5 baldes en los ultimos 30 dias":
-                // la unidad va una sola vez y la ventana se dice, porque sin
-                // ella un "7 de 7" parece que se bota todo siempre.
-                .resumenEtiqueta("en los últimos %d días se botaron %s de los %s comprados"
+                // "en los ultimos 30 dias se botaron 2 de 5 baldes": la unidad
+                // va una sola vez y la ventana se dice, porque sin ella un
+                // "7 de 7" parece que se bota todo siempre. Sin articulo
+                // delante de la cantidad: "los 72 jabas" no lo dice nadie.
+                .resumenEtiqueta("en los últimos %d días se botaron %s de %s"
                         .formatted(SobrecompraCalculator.DIAS_VENTANA,
                                 detalle.cantidadPerdida().stripTrailingZeros().toPlainString(),
                                 TrazaMapper.cantidadConUnidad(detalle.cantidadComprada(),
@@ -182,8 +183,10 @@ public class ComprasController {
                 .sugerenciaEtiqueta(detalle.haySugerencia()
                         ? "prueba comprando %s".formatted(TrazaMapper.cantidadConUnidad(
                                 detalle.compraSugerida(), insumo.getUnidad()))
-                        // Sin consumo no hay cantidad que sugerir sin inventarla (D24).
-                        : "úsala primero o compra menos")
+                        // Sin consumo no hay cantidad que sugerir sin inventarla
+                        // (D24). La frase va sin genero: el insumo puede ser
+                        // "la lechuga" o "el tomate".
+                        : "usa primero lo que tienes o compra menos")
                 .build();
     }
 

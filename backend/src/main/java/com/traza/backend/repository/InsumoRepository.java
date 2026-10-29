@@ -33,4 +33,7 @@ public interface InsumoRepository extends JpaRepository<Insumo, Long> {
         ORDER BY i.nombre ASC
     """)
     List<Insumo> buscar(@Param("empresaId") Long empresaId, @Param("texto") String texto);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
 }

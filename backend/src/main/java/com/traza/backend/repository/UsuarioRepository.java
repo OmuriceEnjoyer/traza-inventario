@@ -22,4 +22,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Usuario> findByEmpresaIdOrderByUsernameAsc(Long empresaId);
 
     long countByEmpresaIdAndRoleAndEnabledTrue(Long empresaId, com.traza.backend.entity.Role role);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
 }

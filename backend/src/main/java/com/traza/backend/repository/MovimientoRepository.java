@@ -85,4 +85,11 @@ public interface MovimientoRepository extends JpaRepository<Movimiento, Long> {
         GROUP BY m.insumo.id
     """)
     List<Object[]> primerMovimientoPorInsumo(@Param("empresaId") Long empresaId);
+
+    List<Movimiento> findByLoteIdAndTipo(Long loteId, TipoMovimiento tipo);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
+
+    long countByEmpresaId(Long empresaId);
 }

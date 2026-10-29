@@ -12,4 +12,7 @@ public interface ConfiguracionAlertaEmpresaRepository
 
     /** Una sola fila por empresa. */
     Optional<ConfiguracionAlertaEmpresa> findByEmpresaId(Long empresaId);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
 }

@@ -35,4 +35,9 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
     List<Alerta> findByLoteIdAndEstado(Long loteId, EstadoAlerta estado);
 
     List<Alerta> findByInsumoIdAndTipoAndEstado(Long insumoId, TipoAlerta tipo, EstadoAlerta estado);
+
+    /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
+    void deleteByEmpresaId(Long empresaId);
+
+    long countByEmpresaId(Long empresaId);
 }
