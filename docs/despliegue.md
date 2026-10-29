@@ -62,14 +62,38 @@ pueden volver a ver en el panel de Render.
    > nada. Si algún día se mueve Render de región, hay que mover Neon con él.
 
    Deja **Better Auth apagado**: Traza tiene su propia autenticación (D28).
-3. En **Connection string**, elegir el formato **Java / JDBC**. Sale algo así:
+3. La pantalla que sale al crear el proyecto (o **Connect**, desde el panel)
+   da la conexión en formato URI, no en JDBC, y da **dos**:
 
    ```
-   jdbc:postgresql://ep-algo-123456.us-west-2.aws.neon.tech/neondb?sslmode=require
+   DATABASE_URL="postgresql://neondb_owner:LACLAVE@ep-algo-123.c-4.us-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+   DATABASE_URL_POOLED="postgresql://...-pooler.c-4...."
    ```
 
-   - Copiar esa URL entera: es el valor de `SPRING_DATASOURCE_URL`.
+   Usar la **primera**, la que *no* lleva `-pooler`. La agrupada pasa por un
+   PgBouncer en modo transacción, y el driver de Java manda sentencias
+   preparadas del lado del servidor que ahí fallan. Agrupar ya lo hace Hikari
+   dentro del backend, con tres conexiones (D37).
+
+   Pulsar **Show credentials** para ver la contraseña, que viene tapada.
+
+   De esa línea salen tres variables de Render, y hay que partirla a mano:
+
+   | Variable | De dónde |
+   |---|---|
+   | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://` + todo lo que va **después de la arroba**, con `?sslmode=require` |
+   | `DB_USER` | lo que va entre `postgresql://` y los dos puntos (`neondb_owner`) |
+   | `DB_PASSWORD` | lo que va entre los dos puntos y la arroba |
+
+   Es decir, la URL de arriba se convierte en:
+
+   ```
+   jdbc:postgresql://ep-algo-123.c-4.us-west-2.aws.neon.tech/neondb?sslmode=require
+   ```
+
    - **Tiene que llevar `?sslmode=require`**. Neon no acepta conexiones sin TLS.
+   - **Quitar `&channel_binding=require`**: ese nombre es de `libpq`, no del
+     driver de Java, que no lo entiende. Lo que protege ya lo da `sslmode`.
    - El usuario y la contraseña van **aparte**, en `DB_USER` y `DB_PASSWORD`
      (si la URL los trae dentro, quitarlos de ahí).
 4. Dejar la rama `main` de Neon como está. No hace falta crear tablas: Hibernate
