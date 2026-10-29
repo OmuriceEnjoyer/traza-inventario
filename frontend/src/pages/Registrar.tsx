@@ -17,9 +17,17 @@ import { FormularioInsumoNuevo } from '../components/registro/FormularioInsumoNu
 import { MensajeError } from '../components/ui/MensajeError';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
-import type { CantidadFrecuente, Insumo, InsumoFrecuente } from '../types';
+import type {
+  CantidadFrecuente,
+  InsumoFrecuente,
+  NuevoInsumo,
+  UnidadInfo,
+} from '../types';
 
 type Modo = 'compra' | 'uso';
+
+/** Id del insumo que todavía no existe: nace con la compra (D39). */
+const BORRADOR = -1;
 
 const TEXTOS = {
   compra: {
@@ -57,7 +65,6 @@ export function Registrar({ modo }: { modo: Modo }) {
     error,
     recargar,
     etiquetar,
-    agregarALaLista,
     quitarDeLaLista,
   } = useRegistro();
 
@@ -66,6 +73,7 @@ export function Registrar({ modo }: { modo: Modo }) {
   const [vencimiento, setVencimiento] = useState<Vencimiento | null>(null);
   const [otraCantidad, setOtraCantidad] = useState(false);
   const [creandoInsumo, setCreandoInsumo] = useState(false);
+  const [borrador, setBorrador] = useState<NuevoInsumo | null>(null);
   const [bajaDe, setBajaDe] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -98,6 +106,9 @@ export function Registrar({ modo }: { modo: Modo }) {
   const listo =
     insumo !== null && cantidad !== null && (modo === 'uso' || vencimiento !== null);
 
+  /** Lo tecleado que se perdería al salir: el aviso de D39 se apoya en esto. */
+  const hayCambios = borrador !== null || insumo !== null || creandoInsumo;
+
   const elegirInsumo = (nuevo: InsumoFrecuente) => {
     setInsumo(nuevo);
     setCantidad(null);
@@ -106,13 +117,31 @@ export function Registrar({ modo }: { modo: Modo }) {
   };
 
   /**
-   * Un insumo recién creado entra elegido y además se cuela en la lista: el
-   * flujo sigue en el paso 2, pero el nombre tiene que quedar a la vista
-   * junto a los demás, o parece que lo que acabas de crear se perdió.
+   * El insumo nuevo todavía no existe en la base (D39): entra como borrador,
+   * elegido y a la vista en la lista, y nace cuando se guarda la compra. Las
+   * cantidades que se ofrecen son las de su unidad (D38), que vienen con la
+   * tabla de unidades y no hay que inventar aquí.
    */
-  const insumoCreado = async (creado: Insumo) => {
+  const insumoEnBorrador = (datos: NuevoInsumo, unidadInfo: UnidadInfo) => {
     setCreandoInsumo(false);
-    elegirInsumo(await agregarALaLista(creado));
+    setBorrador(datos);
+    elegirInsumo({
+      id: BORRADOR,
+      codigo: 'nuevo',
+      nombre: datos.nombre,
+      unidad: datos.unidad,
+      cantidadesFrecuentes: unidadInfo.cantidadesSugeridas.map((valor) => ({
+        valor,
+        etiqueta: etiquetar(valor, datos.unidad),
+      })),
+      cantidadesUsoFrecuentes: [],
+    });
+  };
+
+  /** Soltar todo lo tecleado y volver a Stock, sin dejar nada a medias. */
+  const cancelar = () => {
+    if (hayCambios && !confirm('Tienes una compra a medio registrar. ¿La descartas?')) return;
+    navegar('/stock');
   };
 
   const guardar = async () => {
@@ -121,7 +150,7 @@ export function Registrar({ modo }: { modo: Modo }) {
     try {
       if (modo === 'compra') {
         const lote = await registrarCompra({
-          insumoId: insumo.id,
+          ...(borrador ? { insumoNuevo: borrador } : { insumoId: insumo.id }),
           cantidad: cantidad.valor,
           fechaVencimiento: vencimiento?.fecha ?? null,
         });
@@ -172,7 +201,7 @@ export function Registrar({ modo }: { modo: Modo }) {
             <Paso numero={1} titulo={textos.paso1} activo elegido={insumo?.nombre}>
               {creandoInsumo ? (
                 <FormularioInsumoNuevo
-                  onCreado={(creado) => void insumoCreado(creado)}
+                  onListo={insumoEnBorrador}
                   onCancelar={() => setCreandoInsumo(false)}
                 />
               ) : (
@@ -301,10 +330,10 @@ export function Registrar({ modo }: { modo: Modo }) {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => navegar('/stock')}
+                onClick={cancelar}
                 className="toque rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
               >
-                Cancelar
+                {hayCambios ? 'Cancelar y no guardar nada' : 'Cancelar'}
               </button>
               <button
                 type="button"

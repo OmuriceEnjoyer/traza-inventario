@@ -29,7 +29,26 @@ public class LoteService {
     private final AlertaService alertaService;
     private final HistorialService historialService;
     private final StockService stockService;
+    private final InsumoService insumoService;
     private final Clock clock;
+
+    /**
+     * Registrar una compra de algo que todavia no esta en la lista: el insumo
+     * y el lote nacen en la misma transaccion (D39). Si la compra falla, el
+     * insumo no se queda suelto, que era lo que pasaba cuando la pantalla
+     * creaba el insumo por su cuenta y luego el usuario cancelaba.
+     */
+    @Transactional
+    public Lote registrarCompraDeInsumoNuevo(String nombre, Unidad unidad, BigDecimal minimo,
+                                             BigDecimal costoUnitarioReferencia,
+                                             BigDecimal cantidad, LocalDate fechaVencimiento,
+                                             BigDecimal costoTotal, LocalDate fechaRegistro,
+                                             Usuario usuario) {
+        Insumo insumo = insumoService.crear(nombre, unidad, minimo, costoUnitarioReferencia,
+                usuario);
+        return registrarCompra(insumo, cantidad, fechaVencimiento, costoTotal, fechaRegistro,
+                usuario);
+    }
 
     /** Registrar una compra: nace el lote y su movimiento COMPRA. */
     @Transactional

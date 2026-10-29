@@ -75,8 +75,9 @@ export function EditarInsumo({
         </label>
       </div>
       <p className="text-xs text-tinta-sue">
-        <strong className="font-semibold text-tinta">Mínimo</strong>: cuando quede menos de eso,
-        Traza avisa de que toca comprar. Ahora avisa por debajo de {insumo.minimoEtiqueta}.{' '}
+        Tu <strong className="font-semibold text-tinta">mínimo</strong> es el stock por debajo del
+        cual Traza avisa, no lo que compras cada vez. Ahora avisa por debajo de{' '}
+        {insumo.minimoEtiqueta}.{' '}
         <strong className="font-semibold text-tinta">Costo</strong>: lo que cuesta aproximadamente,
         y es de donde salen los soles de Compras.
       </p>

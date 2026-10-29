@@ -148,6 +148,8 @@ export interface UnidadInfo {
   valor: Unidad;
   singular: string;
   plural: string;
+  /** Lo que se ofrece en "¿Cuánto?" mientras el insumo no tiene historia (D38). */
+  cantidadesSugeridas: number[];
 }
 
 export interface NuevoInsumo {
@@ -159,7 +161,10 @@ export interface NuevoInsumo {
 }
 
 export interface NuevoLote {
-  insumoId: number;
+  /** Uno de los dos: el insumo que ya existe... */
+  insumoId?: number;
+  /** ...o uno que se crea con la compra, en la misma transacción (D39). */
+  insumoNuevo?: NuevoInsumo;
   cantidad: number;
   /** Nula en los no perecibles. */
   fechaVencimiento?: string | null;

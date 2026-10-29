@@ -91,6 +91,57 @@ class FlujosApiIntegracionTest extends AbstractPostgresContainerTest {
         return postOk("/api/v1/lotes", token, cuerpo, 201).get("id").asLong();
     }
 
+    @Test
+    @DisplayName("un insumo nace con 0 y su minimo avisa en el acto, no a las 00:05 (D40)")
+    void crearUnInsumoYaAvisaDeStockBajo() throws Exception {
+        String token = registrarRestaurante();
+        crearInsumo(token, "Culantro", "GRAMO", 100, "0.02");
+
+        JsonNode alertas = getJson("/api/v1/alertas?estado=ACTIVA", token);
+
+        assertThat(alertas).singleElement()
+                .extracting(a -> a.get("tipo").asText())
+                .isEqualTo("STOCK_BAJO");
+    }
+
+    @Test
+    @DisplayName("si la compra falla, el insumo nuevo no se queda suelto (D39)")
+    void insumoYCompraVanJuntosONoVan() throws Exception {
+        String token = registrarRestaurante();
+        String cuerpo = """
+                {"cantidad":0,
+                 "insumoNuevo":{"nombre":"Zanahoria","unidad":"UNIDAD",
+                                "minimo":10,"costoUnitarioReferencia":0.5}}
+                """;
+
+        mockMvc.perform(post("/api/v1/lotes")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isBadRequest());
+
+        assertThat(getJson("/api/v1/insumos", token))
+                .as("la cantidad era invalida: no puede quedar la zanahoria")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("la compra con insumo nuevo crea los dos de una vez (D39)")
+    void comprarAlgoQueNoEstabaEnLaLista() throws Exception {
+        String token = registrarRestaurante();
+        String cuerpo = """
+                {"cantidad":5,"fechaVencimiento":null,
+                 "insumoNuevo":{"nombre":"Zanahoria","unidad":"UNIDAD",
+                                "minimo":10,"costoUnitarioReferencia":0.5}}
+                """;
+
+        JsonNode lote = postOk("/api/v1/lotes", token, cuerpo, 201);
+
+        assertThat(lote.get("insumoNombre").asText()).isEqualTo("Zanahoria");
+        assertThat(getJson("/api/v1/insumos", token)).singleElement()
+                .extracting(i -> i.get("hayEtiqueta").asText())
+                .isEqualTo("5 unidades");
+    }
+
     // --- flujo 1 ------------------------------------------------------------
 
     @Test

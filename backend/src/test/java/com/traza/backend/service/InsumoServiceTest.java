@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ class InsumoServiceTest {
     @Mock private MovimientoRepository movimientoRepository;
     @Mock private EmpresaRepository empresaRepository;
     @Mock private HistorialService historialService;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private InsumoService servicio;
     private Empresa empresa;
@@ -46,7 +48,7 @@ class InsumoServiceTest {
         empresa = TestDatos.empresa();
         salsa = TestDatos.insumo(empresa, 1L, "Salsa de ají", Unidad.BALDE, "2", "30.00");
         servicio = new InsumoService(insumoRepository, loteRepository, movimientoRepository,
-                empresaRepository, historialService, TestDatos.reloj());
+                empresaRepository, historialService, eventPublisher, TestDatos.reloj());
 
         when(insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(anyLong()))
                 .thenReturn(List.of(salsa));

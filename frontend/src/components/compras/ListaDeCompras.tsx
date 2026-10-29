@@ -17,6 +17,14 @@ import type { ItemCompra } from '../../types';
  * sido un dato falso. En los insumos que nunca han tenido lote con fecha viene
  * preseleccionado "No vence", para que lo normal no cueste ningún toque.
  */
+/**
+ * "gramos" de "Comprar 10 gramos". Las etiquetas las arma el backend (D6) y
+ * aquí solo hace falta la palabra, para rotular el campo de la cantidad.
+ */
+function unidadDe(item: ItemCompra): string {
+  return item.comprarEtiqueta.replace('Comprar ', '').split(' ').slice(1).join(' ');
+}
+
 export function ListaDeCompras({
   items,
   hoy,
@@ -29,6 +37,7 @@ export function ListaDeCompras({
   const sinVencimiento = opcionesVencimiento(hoy).find((o) => o.fecha === null)!;
 
   const [marcados, setMarcados] = useState<Record<number, Vencimiento | null>>({});
+  const [cantidades, setCantidades] = useState<Record<number, string>>({});
   const [guardando, setGuardando] = useState(false);
 
   const alternar = (item: ItemCompra) => {
@@ -41,10 +50,16 @@ export function ListaDeCompras({
       }
       return copia;
     });
+    // La sugerencia es el punto de partida, no la cifra final: en el mercado
+    // se compra lo que haya, y despues hay que cuadrar lo registrado.
+    setCantidades((previas) => ({ ...previas, [item.insumoId]: String(item.comprar) }));
   };
+
+  const cantidadDe = (item: ItemCompra) => Number(cantidades[item.insumoId] ?? item.comprar);
 
   const elegidos = items.filter((i) => i.insumoId in marcados);
   const faltaFecha = elegidos.some((i) => marcados[i.insumoId] === null);
+  const cantidadMala = elegidos.some((i) => !(cantidadDe(i) > 0));
 
   const registrar = async () => {
     setGuardando(true);
@@ -52,7 +67,7 @@ export function ListaDeCompras({
       const lotes = await marcarComprado(
         elegidos.map((i) => ({
           insumoId: i.insumoId,
-          cantidad: i.comprar,
+          cantidad: cantidadDe(i),
           fechaVencimiento: marcados[i.insumoId]?.fecha ?? null,
         })),
       );
@@ -75,8 +90,10 @@ export function ListaDeCompras({
    * exige verificación de Meta y está fuera de alcance.
    */
   const enviarPorWhatsApp = () => {
-    const lineas = (elegidos.length > 0 ? elegidos : items).map(
-      (i) => `• ${i.nombre}: ${i.comprarEtiqueta.replace('Comprar ', '')}`,
+    const lineas = (elegidos.length > 0 ? elegidos : items).map((i) =>
+      i.insumoId in marcados
+        ? `• ${i.nombre}: ${cantidadDe(i)} ${unidadDe(i)}`
+        : `• ${i.nombre}: ${i.comprarEtiqueta.replace('Comprar ', '')}`,
     );
     const texto = `Lista de compras:\n${lineas.join('\n')}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
@@ -129,6 +146,26 @@ export function ListaDeCompras({
 
               {marcado && (
                 <div className="mt-3 border-t border-borde pt-3">
+                  <label className="mb-3 block">
+                    <span className="text-sm font-medium text-tinta">
+                      ¿Cuánto compraste? ({unidadDe(item)})
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.1"
+                      value={cantidades[item.insumoId] ?? ''}
+                      onChange={(e) =>
+                        setCantidades((previas) => ({
+                          ...previas,
+                          [item.insumoId]: e.target.value,
+                        }))
+                      }
+                      className="toque mt-1 w-40 rounded-xl border border-borde bg-superficie px-3 text-base text-tinta"
+                    />
+                  </label>
+
                   <p className="mb-2 text-sm font-medium text-tinta">
                     ¿Cuándo vence lo que compraste?
                   </p>
@@ -152,7 +189,7 @@ export function ListaDeCompras({
           <button
             type="button"
             onClick={() => void registrar()}
-            disabled={faltaFecha || guardando}
+            disabled={faltaFecha || cantidadMala || guardando}
             className="toque inline-flex items-center gap-2 rounded-xl bg-verde px-5 text-sm font-semibold text-superficie disabled:opacity-50"
           >
             <Check size={18} aria-hidden />
@@ -160,6 +197,9 @@ export function ListaDeCompras({
           </button>
           {faltaFecha && (
             <p className="text-sm text-tinta-sue">Elige el vencimiento de cada uno.</p>
+          )}
+          {cantidadMala && (
+            <p className="text-sm text-rojo">Pon cuánto compraste de cada uno.</p>
           )}
         </div>
       )}

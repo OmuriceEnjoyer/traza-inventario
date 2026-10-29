@@ -1,6 +1,7 @@
 package com.traza.backend.service;
 
 import com.traza.backend.entity.*;
+import com.traza.backend.event.StockChangedEvent;
 import com.traza.backend.exception.BadRequestException;
 import com.traza.backend.exception.ConflictException;
 import com.traza.backend.exception.ResourceNotFoundException;
@@ -9,13 +10,13 @@ import com.traza.backend.repository.InsumoRepository;
 import com.traza.backend.repository.LoteRepository;
 import com.traza.backend.repository.MovimientoRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,29 +30,12 @@ public class InsumoService {
     private static final int DIAS_FRECUENTES = 30;
     private static final int CANTIDADES_FRECUENTES = 3;
 
-    /**
-     * Lo que se ofrece cuando el insumo no tiene compras ni usos todavia (D32,
-     * afinado en D38): depende de la unidad, porque nadie compra 1 gramo de
-     * culantro ni 24 sacos de papa. Para las unidades que no estan aqui valen
-     * el 1, 2 y 5 de siempre.
-     */
-    private static final List<BigDecimal> CANTIDADES_POR_DEFECTO =
-            cantidades(1, 2, 5);
-
-    private static final Map<Unidad, List<BigDecimal>> CANTIDADES_POR_UNIDAD = Map.of(
-            Unidad.GRAMO, cantidades(50, 100, 250),
-            Unidad.MILILITRO, cantidades(50, 100, 250),
-            Unidad.UNIDAD, cantidades(6, 12, 24));
-
-    private static List<BigDecimal> cantidades(int... valores) {
-        return Arrays.stream(valores).mapToObj(BigDecimal::valueOf).toList();
-    }
-
     private final InsumoRepository insumoRepository;
     private final LoteRepository loteRepository;
     private final MovimientoRepository movimientoRepository;
     private final EmpresaRepository empresaRepository;
     private final HistorialService historialService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Transactional
@@ -79,6 +63,11 @@ public class InsumoService {
 
         historialService.registrarCreacion(TipoEntidad.INSUMO, insumo.getId(), insumo.getCodigo(),
                 empresa, usuario, insumo.getNombre());
+
+        // Un insumo nace con 0 y casi siempre con un minimo por encima: eso ya
+        // es stock bajo, y esperar al proceso de las 00:05 para decirlo seria
+        // avisar manana de algo que pasa ahora (D40).
+        avisarDelStock(insumo, usuario);
         return insumo;
     }
 
@@ -103,7 +92,22 @@ public class InsumoService {
         insumo.setCostoUnitarioReferencia(costoUnitarioReferencia);
 
         edicion.guardar();
-        return insumoRepository.save(insumo);
+        Insumo guardado = insumoRepository.save(insumo);
+
+        // Subir el minimo deja al insumo por debajo sin que nadie lo mueva, y
+        // bajarlo puede resolver una alerta que ya no toca (D40).
+        avisarDelStock(guardado, usuario);
+        return guardado;
+    }
+
+    /**
+     * Revisa el stock contra el minimo sin que haya habido un movimiento. Es
+     * el mismo evento que publican las compras y los usos, asi que lo atiende
+     * el mismo listener y la alerta sale igual.
+     */
+    private void avisarDelStock(Insumo insumo, Usuario usuario) {
+        eventPublisher.publishEvent(
+                new StockChangedEvent(insumo, usuario, LocalDateTime.now(clock)));
     }
 
     /**
@@ -207,9 +211,8 @@ public class InsumoService {
                 .map(fila -> (BigDecimal) fila[0])
                 .limit(CANTIDADES_FRECUENTES)
                 .toList();
-        return cantidades.isEmpty()
-                ? CANTIDADES_POR_UNIDAD.getOrDefault(unidad, CANTIDADES_POR_DEFECTO)
-                : cantidades;
+        // El relleno lo decide la unidad (D38): nadie compra 1 gramo.
+        return cantidades.isEmpty() ? unidad.getCantidadesSugeridas() : cantidades;
     }
 
     public record Detalle(Insumo insumo, List<Lote> lotes, List<Movimiento> ultimosMovimientos) {

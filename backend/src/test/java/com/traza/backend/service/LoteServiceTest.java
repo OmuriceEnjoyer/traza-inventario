@@ -38,6 +38,7 @@ class LoteServiceTest {
     @Mock private HistorialService historialService;
     @Mock private HistorialService.Edicion edicion;
     @Mock private StockService stockService;
+    @Mock private InsumoService insumoService;
 
     private LoteService servicio;
     private Empresa empresa;
@@ -50,7 +51,8 @@ class LoteServiceTest {
         pollo = TestDatos.insumo(empresa);
         usuario = TestDatos.duenio(empresa);
         servicio = new LoteService(loteRepository, movimientoRepository, empresaRepository,
-                movimientoService, alertaService, historialService, stockService, TestDatos.reloj());
+                movimientoService, alertaService, historialService, stockService, insumoService,
+                TestDatos.reloj());
 
         when(loteRepository.save(any(Lote.class))).thenAnswer(inv -> inv.getArgument(0));
         when(empresaRepository.findByIdParaCodigo(anyLong())).thenReturn(Optional.of(empresa));

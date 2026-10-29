@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { crearInsumo, listarUnidades } from '../../api/insumos';
-import { mensajeDeError } from '../../api/errores';
+import { listarUnidades } from '../../api/insumos';
 import { Opcion } from './Opcion';
-import type { Insumo, Unidad, UnidadInfo } from '../../types';
+import type { NuevoInsumo, Unidad, UnidadInfo } from '../../types';
 
 /**
  * "Otro…": crear un insumo sobre la marcha.
@@ -13,14 +12,18 @@ import type { Insumo, Unidad, UnidadInfo } from '../../types';
  * nombre es el único texto libre, la unidad son botones y los dos números
  * abren el teclado numérico.
  *
- * <p>Solo lo ve el dueño (D31): `POST /insumos` es suyo, y el mínimo y el
+ * <p>Solo lo ve el dueño (D31): crear un insumo es suyo, y el mínimo y el
  * costo son decisiones suyas.
+ *
+ * <p>Aquí no se crea nada todavía (D39): se devuelven los datos y el insumo
+ * nace con la compra, en la misma transacción. Si el dueño se arrepiente a
+ * medio registro, no queda un insumo suelto que nunca se compró.
  */
 export function FormularioInsumoNuevo({
-  onCreado,
+  onListo,
   onCancelar,
 }: {
-  onCreado: (insumo: Insumo) => void;
+  onListo: (borrador: NuevoInsumo, unidad: UnidadInfo) => void;
   onCancelar: () => void;
 }) {
   const [unidades, setUnidades] = useState<UnidadInfo[]>([]);
@@ -28,7 +31,6 @@ export function FormularioInsumoNuevo({
   const [unidad, setUnidad] = useState<Unidad | null>(null);
   const [minimo, setMinimo] = useState('');
   const [costo, setCosto] = useState('');
-  const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     // La tabla de unidades vive en el backend (D6); aquí solo se pinta.
@@ -43,23 +45,17 @@ export function FormularioInsumoNuevo({
 
   const completo = nombre.trim() !== '' && unidad !== null && minimo !== '' && Number(costo) > 0;
 
-  const guardar = async () => {
-    if (!completo || !unidad) return;
-    setGuardando(true);
-    try {
-      const insumo = await crearInsumo({
+  const seguir = () => {
+    if (!completo || !unidad || !laUnidad) return;
+    onListo(
+      {
         nombre: nombre.trim(),
         unidad,
         minimo: Number(minimo),
         costoUnitarioReferencia: Number(costo),
-      });
-      toast.success(`${insumo.nombre} creado`);
-      onCreado(insumo);
-    } catch (e) {
-      toast.error(mensajeDeError(e, 'No se pudo crear el insumo.'));
-    } finally {
-      setGuardando(false);
-    }
+      },
+      laUnidad,
+    );
   };
 
   return (
@@ -97,7 +93,7 @@ export function FormularioInsumoNuevo({
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
           <span className="text-sm font-medium text-tinta">
-            Mínimo{plural && ` (${plural})`}
+            Avísame si quedan menos de{plural && ` (${plural})`}
           </span>
           <input
             type="number"
@@ -123,8 +119,9 @@ export function FormularioInsumoNuevo({
         </label>
       </div>
       <p className="text-xs text-tinta-sue">
-        <strong className="font-semibold text-tinta">Mínimo</strong>: cuando quede menos de eso,
-        Traza te avisa de que toca comprar. <strong className="font-semibold text-tinta">Costo</strong>
+        Lo primero es tu <strong className="font-semibold text-tinta">mínimo</strong>: el stock por
+        debajo del cual quieres que Traza te avise, no lo que compras cada vez.{' '}
+        <strong className="font-semibold text-tinta">Costo</strong>
         : lo que te cuesta aproximadamente {singular === 'unidad' ? 'cada uno' : `un ${singular}`};
         es lo que permite que las cifras en soles de Compras no salgan en cero. Los dos se pueden
         cambiar después desde el insumo.
@@ -133,11 +130,11 @@ export function FormularioInsumoNuevo({
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => void guardar()}
-          disabled={!completo || guardando}
+          onClick={seguir}
+          disabled={!completo}
           className="toque flex-1 rounded-xl bg-verde px-4 text-sm font-semibold text-superficie disabled:opacity-50"
         >
-          {guardando ? 'Creando…' : 'Crear y seguir'}
+          Seguir
         </button>
         <button
           type="button"

@@ -3,6 +3,7 @@ package com.traza.backend.dto.insumo;
 import com.traza.backend.entity.Unidad;
 import lombok.Builder;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 
@@ -14,7 +15,8 @@ import java.util.List;
  * como se escribe "bidon" y uno de los dos acaba desactualizado.
  */
 @Builder
-public record UnidadDTO(String valor, String singular, String plural) {
+public record UnidadDTO(String valor, String singular, String plural,
+                        List<BigDecimal> cantidadesSugeridas) {
 
     public static List<UnidadDTO> todas() {
         return Arrays.stream(Unidad.values())
@@ -22,6 +24,7 @@ public record UnidadDTO(String valor, String singular, String plural) {
                         .valor(u.name())
                         .singular(u.getSingular())
                         .plural(u.getPlural())
+                        .cantidadesSugeridas(u.getCantidadesSugeridas())
                         .build())
                 .toList();
     }

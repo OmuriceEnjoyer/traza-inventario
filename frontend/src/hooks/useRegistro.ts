@@ -64,37 +64,6 @@ export function useRegistro() {
     };
   }, [unidades]);
 
-  /**
-   * Un insumo recién creado todavía no es "frecuente" —nunca se ha movido— y
-   * con muchos insumos ni siquiera entra en los 12 que pide la lista. Se
-   * pregunta por él y se pone el primero: quien acaba de crearlo tiene que
-   * verlo ahí, o parece que se perdió.
-   *
-   * <p>Se vuelve a pedir la lista en vez de armarlo aquí porque las cantidades
-   * por defecto según la unidad (D38) las decide el backend.
-   */
-  const agregarALaLista = useCallback(async (creado: Insumo): Promise<InsumoFrecuente> => {
-    const comoEsta: InsumoFrecuente = {
-      id: creado.id,
-      codigo: creado.codigo,
-      nombre: creado.nombre,
-      unidad: creado.unidad,
-      cantidadesFrecuentes: [],
-      cantidadesUsoFrecuentes: [],
-    };
-    let entrada = comoEsta;
-    try {
-      const lista = await listarFrecuentes(12);
-      entrada = lista.find((f) => f.id === creado.id) ?? comoEsta;
-    } catch {
-      // Si la lista no contesta, el insumo ya está creado: seguir con lo que
-      // sabemos vale más que cortar el registro a medias.
-    }
-    setFrecuentes((previos) => [entrada, ...previos.filter((p) => p.id !== entrada.id)]);
-    setStock((previo) => ({ ...previo, [creado.id]: creado }));
-    return entrada;
-  }, []);
-
   /** Tras dar de baja: fuera de la lista sin recargar la pantalla entera. */
   const quitarDeLaLista = useCallback((id: number) => {
     setFrecuentes((previos) => previos.filter((p) => p.id !== id));
@@ -108,7 +77,6 @@ export function useRegistro() {
     error,
     recargar,
     etiquetar,
-    agregarALaLista,
     quitarDeLaLista,
   };
 }

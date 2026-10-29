@@ -56,7 +56,7 @@ public class TrazaMapper {
                 .minimo(insumo.getMinimo())
                 .stockActual(stock)
                 .estadoStock(estado)
-                .estadoEtiqueta(etiquetaDe(estado))
+                .estadoEtiqueta(etiquetaDe(estado, stock))
                 .nivelPct(StockCalculator.nivelPct(stock, insumo.getMinimo()))
                 .bajoElMinimo(StockCalculator.estaBajoElMinimo(stock, insumo.getMinimo()))
                 .proximoVencimiento(proximoVencimiento)
@@ -84,6 +84,16 @@ public class TrazaMapper {
             case QUEDA_POCO -> "Queda poco";
             case STOCK_BAJO -> "Stock bajo";
         };
+    }
+
+    /**
+     * Lo mismo, pero distinguiendo el cero: "stock bajo" y "no queda nada" son
+     * dos situaciones distintas en una cocina, y la segunda no admite esperar.
+     * El color es el mismo rojo, asi que el estado no cambia: cambia la palabra.
+     */
+    public static String etiquetaDe(EstadoStock estado, BigDecimal stock) {
+        boolean vacio = stock == null || stock.signum() <= 0;
+        return estado == EstadoStock.STOCK_BAJO && vacio ? "Agotado" : etiquetaDe(estado);
     }
 
     public InsumoFrecuenteDTO aFrecuente(InsumoService.Frecuente frecuente) {
