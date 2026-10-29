@@ -35,6 +35,7 @@ public class InsumoService {
     private final MovimientoRepository movimientoRepository;
     private final EmpresaRepository empresaRepository;
     private final HistorialService historialService;
+    private final AlertaService alertaService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -136,6 +137,11 @@ public class InsumoService {
 
         insumo.setActivo(false);
         insumoRepository.save(insumo);
+
+        // Sus avisos dejan de aplicar: no se puede comprar lo que ya no se
+        // vende, y un aviso que no se puede resolver solo ensucia la lista
+        // hasta que alguien lo marque a mano (D42).
+        alertaService.descartarLasDe(insumo, usuario, LocalDateTime.now(clock));
         historialService.registrarEliminacion(TipoEntidad.INSUMO, insumo.getId(), insumo.getCodigo(),
                 insumo.getEmpresa(), usuario, insumo.getNombre());
     }

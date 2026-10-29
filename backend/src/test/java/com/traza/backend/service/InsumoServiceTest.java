@@ -37,6 +37,7 @@ class InsumoServiceTest {
     @Mock private MovimientoRepository movimientoRepository;
     @Mock private EmpresaRepository empresaRepository;
     @Mock private HistorialService historialService;
+    @Mock private AlertaService alertaService;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     private InsumoService servicio;
@@ -48,7 +49,8 @@ class InsumoServiceTest {
         empresa = TestDatos.empresa();
         salsa = TestDatos.insumo(empresa, 1L, "Salsa de ají", Unidad.BALDE, "2", "30.00");
         servicio = new InsumoService(insumoRepository, loteRepository, movimientoRepository,
-                empresaRepository, historialService, eventPublisher, TestDatos.reloj());
+                empresaRepository, historialService, alertaService, eventPublisher,
+                TestDatos.reloj());
 
         when(insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(anyLong()))
                 .thenReturn(List.of(salsa));

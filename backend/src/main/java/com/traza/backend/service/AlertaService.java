@@ -153,6 +153,20 @@ public class AlertaService {
         return resolver(alerta, EstadoAlerta.DESCARTADA, usuario, ahora);
     }
 
+    /**
+     * Al dar de baja un insumo, sus avisos pendientes dejan de tener sentido:
+     * no se puede comprar lo que ya no se vende (D42). Se cierran como
+     * DESCARTADA, que es justo eso: dejo de aplicar.
+     */
+    @Transactional
+    public int descartarLasDe(Insumo insumo, Usuario usuario, LocalDateTime ahora) {
+        List<Alerta> activas = alertaRepository.findByInsumoIdAndEstado(
+                insumo.getId(), EstadoAlerta.ACTIVA);
+        activas.forEach(a -> a.resolver(EstadoAlerta.DESCARTADA, usuario, ahora));
+        alertaRepository.saveAll(activas);
+        return activas.size();
+    }
+
     @Transactional
     public Alerta marcarLeida(Alerta alerta, LocalDateTime ahora) {
         alerta.marcarComoLeida(ahora);

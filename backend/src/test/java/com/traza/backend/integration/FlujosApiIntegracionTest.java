@@ -134,6 +134,24 @@ class FlujosApiIntegracionTest extends AbstractPostgresContainerTest {
     }
 
     @Test
+    @DisplayName("dar de baja un insumo se lleva sus avisos pendientes (D42)")
+    void darDeBajaCierraSusAlertas() throws Exception {
+        String token = registrarRestaurante();
+        long culantro = crearInsumo(token, "Culantro", "GRAMO", 100, "0.02");
+        assertThat(getJson("/api/v1/alertas?estado=ACTIVA", token))
+                .as("nace en cero bajo su minimo, asi que avisa (D40)")
+                .hasSize(1);
+
+        mockMvc.perform(delete("/api/v1/insumos/" + culantro)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        assertThat(getJson("/api/v1/alertas?estado=ACTIVA", token))
+                .as("ya no se vende: comprarlo no es una tarea pendiente")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("si la compra falla, el insumo nuevo no se queda suelto (D39)")
     void insumoYCompraVanJuntosONoVan() throws Exception {
         String token = registrarRestaurante();

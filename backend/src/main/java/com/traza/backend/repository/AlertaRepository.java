@@ -36,6 +36,9 @@ public interface AlertaRepository extends JpaRepository<Alerta, Long> {
 
     List<Alerta> findByInsumoIdAndTipoAndEstado(Long insumoId, TipoAlerta tipo, EstadoAlerta estado);
 
+    /** Todas las pendientes de un insumo, del tipo que sean: para darlo de baja (D42). */
+    List<Alerta> findByInsumoIdAndEstado(Long insumoId, EstadoAlerta estado);
+
     /** Solo para reiniciar la demo: borra lo que cuelga de una empresa. */
     void deleteByEmpresaId(Long empresaId);
 
