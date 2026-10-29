@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Check, Copy } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { mensajeDeError } from '../api/errores';
 
@@ -26,6 +28,7 @@ export function Register() {
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const [copiado, setCopiado] = useState(false);
 
   const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -33,6 +36,18 @@ export function Register() {
 
   const nombreValue = useWatch({ control, name: 'nombre', defaultValue: '' });
   const usernamePreview = toUsername(nombreValue);
+
+  /* El portapapeles solo existe en https y en localhost; en lo demás, que al
+     menos quede seleccionable a mano. */
+  const copiarUsuario = async () => {
+    try {
+      await navigator.clipboard.writeText(usernamePreview);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      toast.error('No se pudo copiar. Anótalo a mano.');
+    }
+  };
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -67,9 +82,23 @@ export function Register() {
             />
             {errors.nombre && <p className="text-rojo text-xs mt-1">{errors.nombre.message}</p>}
             {usernamePreview.length > 0 && (
-              <p className="text-xs text-tinta-sue mt-1">
-                Tu usuario de acceso será: <span className="font-mono font-semibold text-tinta">{usernamePreview}</span>
-              </p>
+              <div className="mt-2 rounded-lg border border-borde bg-ambar-sue p-3">
+                <p className="text-sm text-tinta">Con este usuario vas a entrar:</p>
+                <div className="flex items-start gap-2 mt-1">
+                  <span className="font-mono text-xl font-bold text-tinta break-all flex-1">
+                    {usernamePreview}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copiarUsuario}
+                    className="shrink-0 flex items-center gap-1 px-3 min-h-11 rounded-lg border border-borde bg-superficie text-sm font-medium text-tinta hover:bg-fondo focus:outline-none focus:ring-2 focus:ring-acento-fuerte"
+                  >
+                    {copiado ? <Check size={16} /> : <Copy size={16} />}
+                    {copiado ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+                <p className="text-xs text-tinta-sue mt-1">No es tu email. Anótalo.</p>
+              </div>
             )}
           </div>
 
