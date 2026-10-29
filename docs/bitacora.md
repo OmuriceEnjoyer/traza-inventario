@@ -336,23 +336,62 @@ Usuario de demo: `demo` / `Demo2026x` (la clave sale de `DEMO_PASSWORD`).
 
 ---
 
-## 8. Lo siguiente: F6 (despliegue)
+## 8. Del despliegue (Render + Neon + Vercel)
 
-Backend y PostgreSQL en Railway, frontend en Vercel (D11), y decidir el
-`ddl-auto` del perfil `prod` (lo previsible para una demo con una sola base es
-quedarse en `update`).
+La F6 dejó la aplicación lista para desplegar; los pasos de los paneles están
+en [`despliegue.md`](despliegue.md). Lo que conviene saber aquí es **por qué
+está como está**, porque son decisiones que un cambio inocente deshace.
 
-En la feria la app corre con **`prod,demo`** (D33): eso deja vivos
-`POST /dev/proceso-diario` y `POST /dev/demo/reiniciar`, los dos con rol y el
-segundo además con la comprobación de empresa. Un despliegue para un
-restaurante de verdad va solo con `prod` y esos dos dejan de existir.
+**Todo gratis tiene un precio, y aquí es dormirse.** Render apaga el servicio a
+los 15 minutos sin visitas y Neon suspende la base a los 5 (D37). De eso salen
+cuatro cosas que no se pueden tocar sin romper la feria:
 
-Variables que hay que poner en Railway: `APP_JWT_SECRET` (sin ella la app no
-arranca, D28), `DEMO_PASSWORD` y `DEMO_PASSWORD_ENCARGADO`, las de la base y
-`APP_CORS_ALLOWED_ORIGINS` con el dominio del frontend.
+1. **El cargador de la demo es idempotente.** Se ejecuta en *cada* arranque, y
+   hay muchos al día. Si `yaCargada()` dejara de comprobar la empresa, cada
+   despertar regeneraría el restaurante y se llevaría por delante lo que se
+   acabara de enseñar.
+2. **El healthcheck no mira la base** (`management.health.db.enabled=false`).
+   Si la mirara, el primer sondeo tras una suspensión daría DOWN y Render
+   reiniciaría el servicio cuando solo había que esperar unos segundos.
+3. **Hikari con `minimum-idle=0`.** Con conexiones ociosas abiertas, Neon no
+   llega a suspenderse nunca y el plan gratuito se agota.
+4. **Las alertas se recalculan al arrancar** (D18). A las 00:05 el servicio
+   está dormido casi siempre, así que ese disparo es el que de verdad mantiene
+   las alertas al día.
 
-Pendientes de alcance, en este orden si sobra tiempo: **D8** (importador CSV) y
-**D26** (cuánto gastaste en compras).
+**Dos cosas las delató apagar la base a propósito.** Es la prueba que vale la
+pena repetir ante cualquier cambio de autenticación o de errores:
+
+- Con la base caída, el filtro JWT devolvía **401**, y el interceptor del
+  frontend trata el 401 como sesión vencida: borraba el token y mandaba al
+  login. Perder la sesión a mitad de la feria porque Neon tardó dos segundos en
+  despertar. Ahora distingue el fallo de base y responde **503**.
+- Cualquier ruta inexistente respondía **500**, y el cuerpo traía el nombre de
+  la clase de Spring que había fallado (`handleGeneric` de EasyMype hacía
+  `ex.getClass().getName() + ": " + ex.getMessage()`, con un ✅ al lado). Ahora
+  es 404, y los 500 de verdad llevan la traza al log y una frase al cliente.
+
+**Medido, no supuesto** (contenedor con `--memory=512m`, la demo ya cargada):
+la aplicación se queda en **~315 MB** de los 512 y arranca en **31–43 s**.
+Cabe, pero sin holgura: subir `MaxRAMPercentage` o volver a los 200 hilos de
+Tomcat por defecto es lo primero que la sacaría de ahí.
+
+**Probar la imagen en local, no solo construirla.** Levantar un PostgreSQL de
+usar y tirar en otro puerto (nunca el `backend-db-1` de desarrollo), arrancar
+el contenedor con `--memory=512m`, `SPRING_PROFILES_ACTIVE=prod,demo` y
+`SPRING_DATASOURCE_URL`, y recorrer: health sin token, login de los dos
+usuarios, un uso, una merma, una ruta inventada (404 sin traza), `whoami`
+dentro del contenedor (`traza`, no `root`) y `docker stats`.
+
+## 9. Lo siguiente: F7 (colchón y feria)
+
+El despliegue en sí lo hace Rafael desde los paneles. Después quedan, en este
+orden: lo que salga de probar con gente de verdad, el guion de demo de 3
+minutos, el plan B por si falla el internet de la feria y la revisión final de
+seguridad.
+
+Pendientes de alcance, si sobra tiempo: **D8** (importador CSV) y **D26**
+(cuánto gastaste en compras).
 
 Para probar pantallas hay `scripts/capturar.mjs` (ver §5), que guarda
 `docs/capturas/*.jpg` a 1280 y 375 sin tocar el navegador a mano.

@@ -28,7 +28,7 @@ Traza se construye **copiando y recortando** EasyMype (`Material de Referencia/e
 ## Stack
 **Backend:** Java 21, Spring Boot 3.5, Maven (mvnw), Spring Data JPA, PostgreSQL (H2 solo para tests), Spring Security + JWT (jjwt), Bean Validation, Lombok, ModelMapper.
 **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, Zustand, react-hook-form + zod, axios, lucide-react, react-hot-toast, Recharts.
-**Despliegue (fase final):** backend + PostgreSQL en Railway; frontend en Vercel, Netlify o Cloudflare Pages (por decidir). Sin AWS.
+**Despliegue (fase final):** backend en Render (Docker, plan gratuito), base en Neon (PostgreSQL gratuito y permanente) y frontend en Vercel (D37). Sin AWS, sin Railway y sin el PostgreSQL de Render, que caduca a los 30 días. Los pasos están en `docs/despliegue.md`.
 
 No introducir librerías ni frameworks nuevos sin una razón clara y sin mencionarlo explícitamente.
 

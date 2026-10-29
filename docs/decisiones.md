@@ -22,7 +22,7 @@ Decidió: Rafael. Contexto: redacción de `docs/PLAN.md` a partir de `producto.m
 | **D8** | **Importador de CSV/Excel fuera de alcance**, pero es el **primer candidato a rescatar si sobra tiempo en F5**. | No está en `producto.md` ni en el prototipo, y la regla 5 manda "más simple". Pero varios entrevistados ya llevan su inventario en Excel y EasyMype trae el importador hecho, así que es el mejor uso del tiempo sobrante. |
 | **D9** | **Resumen diario por correo fuera de F3**; se decide en F5 según el tiempo. Solo aviso en la app mientras tanto. | `producto.md` ya lo marcaba como opcional ("solo si es trivial"). Requiere cuenta propia de Resend y dominio verificado, que no es trivial. |
 | **D10** | **Inicio muestra 10 lotes** en "Vence primero", con un "ver todos". | Suficiente para el vistazo que promete la pantalla, sin volverla una lista infinita. |
-| **D11** | **Frontend en Vercel.** | EasyMype ya trae un `vercel.json` que funciona; es el camino con menos fricción. Backend y PostgreSQL en Railway, sin AWS. |
+| **D11** | **Frontend en Vercel.** | EasyMype ya trae un `vercel.json` que funciona; es el camino con menos fricción. Backend y base de datos fuera de AWS. *(Dónde acabaron: Render y Neon, ver D37.)* |
 | **D12** | **Borrado de insumos: baja lógica** (`activo = false`), bloqueada con `409` si el insumo tiene lotes vigentes. | Un borrado real rompería el historial de cambios (E7 #3) y las métricas de Semana, que referencian insumos pasados. |
 
 ### Decisión asociada, sin número: secretos
@@ -42,7 +42,7 @@ Decidió: Rafael, tras revisar `docs/PLAN.md` con otra persona. Son ajustes de r
 | **D15** | Si un lote con alerta `VENCE_PRONTO` activa llega a `cantidadRestante = 0` **por cualquier vía** (FEFO, `uso-lote` desde Stock, `AJUSTE_SALIDA`), su alerta se cierra como `RESUELTA_USADA` **en la misma transacción**. | Si no, quedan alertas apuntando a lotes que ya no existen: el panel de Alertas y las métricas dirían cosas distintas sobre el mismo hecho. |
 | **D16** | `costoUnitarioReferencia` es **obligatorio y > 0** al crear un insumo. `costoTotal` del lote sigue siendo opcional. | Es la red de seguridad del dinero: sin él, un lote sin `costoTotal` valoriza en 0 y "S/ dejado de perder" sale 0 sin explicación visible. Pedir un costo aproximado al crear el insumo cuesta un campo; que la cifra de la feria salga en cero cuesta mucho más. |
 | **D17** | "S/ perdido" **sin doble conteo**: el valor de un lote vencido se cuenta una sola vez, al vencer; una merma posterior sobre un lote ya `VENCIDO` no vuelve a sumar. Los productos perdidos cuentan cada lote una vez aunque pase por los dos estados. | Lo natural es que el usuario marque "Se malogró" sobre algo que ya venció — es la misma pérdida contada dos veces, y exagerar las pérdidas propias le quita credibilidad a toda la sección. |
-| **D18** | Generación de alertas: job a las **00:05 `America/Lima`** + **al arrancar la aplicación** + al registrar movimientos. La hora configurable (7:30 a. m.) es solo la del **resumen**, no la de generación. | A las 00:05 las etiquetas ya dicen "Vence hoy" al abrir la app en la mañana. El disparo al arrancar cubre que la instancia de Railway esté dormida o se reinicie a esa hora. Separar generación de resumen evita que cambiar la hora del aviso retrase las alertas. |
+| **D18** | Generación de alertas: job a las **00:05 `America/Lima`** + **al arrancar la aplicación** + al registrar movimientos. La hora configurable (7:30 a. m.) es solo la del **resumen**, no la de generación. | A las 00:05 las etiquetas ya dicen "Vence hoy" al abrir la app en la mañana. El disparo al arrancar cubre que la instancia esté dormida o se reinicie a esa hora (en Render pasa a diario, D37). Separar generación de resumen evita que cambiar la hora del aviso retrase las alertas. |
 | **D19** | `TipoMovimiento` usa **`AJUSTE_ENTRADA`** y **`AJUSTE_SALIDA`** en vez de un único `AJUSTE`. | `cantidad` siempre es positiva y el signo lo da el tipo; con un solo `AJUSTE` el signo quedaba implícito y cada consulta tendría que interpretarlo. Dos tipos hacen que los filtros ("qué salió esta semana") se escriban sin casos especiales. |
 | **D20** | Se elimina `POST /alertas/{id}/a-compras`. El botón "Agregar a compras" **solo navega** a la lista de compras (desde D22, `/compras`). | La lista de compras se deriva de `stock < mínimo`; no hay nada que marcar. El endpoint habría creado un segundo estado que mantener sincronizado con el primero, sin aportar nada al usuario. |
 | **D21** | Editar `lote.fechaVencimiento` **reevalúa sus alertas** en la misma transacción: sale de la ventana → `DESCARTADA`; entra → se crea; estaba `VENCIDO` por error y la nueva fecha es futura → vuelve a `VIGENTE` y su cantidad regresa al stock. | E7 #1 pedía poder corregir la fecha "por si se equivocaron al tipear". Sin reevaluar, la corrección arregla el dato pero deja la alerta vieja en pantalla y, en el peor caso, el stock enterrado para siempre en un lote marcado vencido por un error de dedo. |
@@ -117,8 +117,19 @@ Decidió: Rafael, sobre propuestas de Claude al planificar la F5.
 
 ---
 
+## 29 de octubre de 2026 — F6 (despliegue)
+
+Decidió: Rafael, sobre propuestas de Claude al planificar la F6.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D35** | **El perfil `prod` se queda en `ddl-auto=update`**, no pasa a `validate`. Si el modelo cambia, la base se recrea antes de la feria. | `validate` obliga a versionar el esquema a mano (Flyway o SQL escrito), y eso es trabajo de mantenimiento que una demo de feria con una sola base no devuelve. El riesgo real de `update` —dejar la base en un estado raro tras un cambio de modelo— se cubre recreándola, que con el cargador de demo cuesta 20 segundos. En un despliegue para un restaurante de verdad esta decisión se revisa: ahí los datos no se pueden recrear. Cierra el único punto técnico que quedaba abierto desde el plan inicial. |
+| **D36** | **`/actuator/health` es público y no da detalles**; el resto de Actuator no existe. Y el healthcheck **no mira la base de datos**. | Render llama al healthcheck sin token: si estuviera protegido, el servicio se reiniciaría en bucle creyéndose caído. A cambio responde `{"status":"UP"}` pelado, sin versión, sin disco y sin estado de la base, que es lo que un endpoint público puede decir sin contar de más. Y no mira la base a propósito: Neon se suspende a los 5 minutos (D37), así que el primer sondeo tras la suspensión daría DOWN y Render reiniciaría el servicio justo cuando lo único que hacía falta era esperar unos segundos. |
+| **D37** | **El despliegue es Render (backend) + Neon (base) + Vercel (frontend)**, los tres en plan gratuito. **No Railway** y **no el PostgreSQL de Render**. Render se duerme a los 15 minutos y Neon se suspende a los 5; se asume, y si hace falta se paga el Hobby de Render ($7) solo el mes de la feria. | El trial de Railway expiró y su plan gratuito (US$1 de crédito al mes) no alcanza para tener el servicio en pie. El PostgreSQL de Render queda descartado por una razón distinta y más grave: **caduca a los 30 días y se borra**, y la feria no puede depender de un servicio con fecha de muerte. Neon es gratuito, permanente y con 1 GB. El precio de todo esto es que el primer visitante del día espera ~1 min 30 s mientras despiertan los dos; a cambio, el proyecto no cuesta nada mientras se desarrolla. Las consecuencias técnicas están tomadas: el cargador de demo es idempotente (si no, cada despertar regeneraría los datos), Hikari está configurado para una base que se suspende, y el disparo de alertas al arrancar (D18) cubre las 00:05 que el servicio se pierda durmiendo. |
+
+---
+
 ## Pendientes de decidir
 
-| Qué | Cuándo | Estado |
-|---|---|---|
-| `ddl-auto` del perfil `prod`: `validate` o `update` | F6 | Abierta. No bloquea nada antes de esa fecha. Lo previsible para una demo de feria con una sola base es quedarse en `update`. |
+Ninguna. El `ddl-auto` del perfil `prod`, que era la última abierta, se cerró
+en D35.

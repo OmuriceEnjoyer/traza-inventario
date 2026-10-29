@@ -104,7 +104,7 @@ Criterio: **CONSERVAR** = se copia y solo cambia el paquete/nombre. **ADAPTAR** 
 | `PeriodoUtils` | **ELIMINAR** | Sirve a los periodos del dashboard de ventas. Traza necesita utilidades distintas (zona `America/Lima`, "vence mañana", "en 4 días") que se escriben nuevas en `FechasUtil`. |
 | `pom.xml` | **CONSERVAR** | Java 21, Spring Boot 3.5.2, JPA, Security, Validation, Web, Actuator, Mail, PostgreSQL, H2 (test), Lombok, ModelMapper, jjwt 0.12.6, Testcontainers. Exactamente el stack de `CLAUDE.md`. Solo cambian `artifactId` y `name`. |
 | `docker-compose.yml` | **CONSERVAR** | PostgreSQL 16-alpine con healthcheck. Se puede quitar el servicio `app` y dejar solo `db` para desarrollo local. |
-| `.github/workflows/ci.yml` | **ADAPTAR** | Útil para que `mvnw test` corra en cada push. `deploy-backend.yml` apunta a AWS: **ELIMINAR** (el despliegue es Railway). |
+| `.github/workflows/ci.yml` | **ADAPTAR** | Útil para que `mvnw test` corra en cada push. `deploy-backend.yml` apunta a AWS: **ELIMINAR** (el despliegue es Render, D37). |
 | Tests de EasyMype | **ELIMINAR, conservando el patrón** | Ninguno sirve por contenido. Pero `AbstractPostgresContainerTest`, el estilo de `ProductServiceTest` (Mockito) y de `ProductControllerTest` (`@WebMvcTest` + `spring-security-test`) son la plantilla con la que se escriben los de Traza. |
 
 ### 1.6 Frontend — páginas
@@ -318,7 +318,7 @@ Reglas (reusando el patrón de `StockAlertListener`):
 - **Auto-resolución**: si el insumo vuelve a estar ≥ mínimo, sus alertas `STOCK_BAJO` activas pasan a `RESUELTA_REPUESTA`.
 - **Generación (D18)**: tres disparos, no uno.
   1. Job `@Scheduled` **a las 00:05 de `America/Lima`**, para que al abrir la app en la mañana las etiquetas ya digan "Vence hoy" y no "Vence mañana".
-  2. **Al arrancar la aplicación**, para cubrir el caso de que estuviera apagada a las 00:05 (en Railway pasa: la instancia se reinicia o se duerme).
+  2. **Al arrancar la aplicación**, para cubrir el caso de que estuviera apagada a las 00:05 (en Render pasa a diario: la instancia se duerme a los 15 minutos).
   3. **Al registrar cualquier movimiento**, vía el listener adaptado.
   La hora configurable por el restaurante (7:30 a. m. en el prototipo) es la del **resumen diario**, no la de generación: las alertas ya existen cuando llega el resumen. Son dos cosas distintas y conviene no mezclarlas en el mismo campo.
 - **Cierre automático al agotar el lote (D15)**: si un lote con alerta `VENCE_PRONTO` activa llega a `cantidadRestante = 0` **por cualquier vía** — FEFO desde `/movimientos/uso`, `uso-lote` desde Stock, o un `AJUSTE_SALIDA` por corrección — su alerta se cierra como `RESUELTA_USADA` **en la misma transacción** que el movimiento. Sin esto quedarían alertas fantasma de lotes que ya no existen en el panel de Alertas.
@@ -721,12 +721,17 @@ hacer, como estaba previsto. Y el resumen diario por correo (D9) sigue fuera.
 
 ### F6 · Despliegue (semana 6, días 4–5)
 
-- [ ] `Dockerfile` del backend y perfil `prod`. Sobre `ddl-auto`: se mantiene `update` hasta F6 y en F6 se decide si pasar a `validate`; es la única decisión técnica que queda abierta y no bloquea nada antes de esa fecha
-- [ ] Railway: proyecto, PostgreSQL, variables (`APP_JWT_SECRET` **generado nuevo, nunca el de EasyMype**, `APP_CORS_ALLOWED_ORIGINS`, credenciales de BD)
-- [ ] Frontend en **Vercel** (D11) con `VITE_API_URL` apuntando a Railway; `vercel.json` con rewrite SPA
+- [x] `Dockerfile` multi-stage del backend (JRE 21, usuario no root, JVM para 512 MB) y perfil `prod`. `ddl-auto` se queda en `update`: **D35**, con lo que se cierra la última decisión técnica abierta
+- [x] **Render** en vez de Railway, y **Neon** en vez del PostgreSQL de Render (**D37**): `render.yaml` como Blueprint, con los secretos fuera del repositorio
+- [x] `/actuator/health` público y sin detalles, sin mirar la base (**D36**)
+- [x] El cargador de la demo es idempotente y Hikari aguanta que la base se suspenda; probado apagando y encendiendo la base
+- [x] Frontend en **Vercel** (D11) con `VITE_API_URL` apuntando a Render; `vercel.json` con rewrite SPA y cabeceras
+- [x] Imagen verificada en local con `--memory=512m`: arranca, carga la demo y se queda en ~315 MB; arranque en frío de 31–43 s
+- [x] [`docs/despliegue.md`](despliegue.md): pasos de los tres paneles, variables, "Antes de la feria" y checklist posterior
+- [x] `docs/decisiones.md` (D35, D36, D37) y este plan al día
+- [ ] **Lo que hace Rafael:** crear los tres servicios, poner las variables y recorrer el checklist de `docs/despliegue.md`
 - [ ] CORS de producción verificado; HTTPS; sin stacktraces expuestos
 - [ ] Cuenta de demo cargada en producción y probada **desde un celular real**
-- [ ] `docs/decisiones.md` y este plan al día
 
 **Terminado cuando:** la URL pública funciona desde un celular con datos móviles, el ciclo completo (compra → alerta → "Ya la usé" / "Se malogró" → Compras) corre en producción, y el `.env` no está en git.
 
