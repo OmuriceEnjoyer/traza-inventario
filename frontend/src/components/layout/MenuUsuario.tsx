@@ -64,7 +64,11 @@ export function MenuUsuario({ comoBoton = false }: { comoBoton?: boolean }) {
       {abierto && (
         <div
           role="menu"
-          className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-tarjeta border border-borde bg-superficie py-1 shadow-lg"
+          /* En la barra lateral el botón está pegado abajo: si el menú cae
+             hacia abajo se sale de la pantalla y hay que rodar la rueda. */
+          className={`absolute z-20 w-56 overflow-hidden rounded-tarjeta border border-borde bg-superficie py-1 shadow-lg ${
+            comoBoton ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'
+          }`}
         >
           <p className="px-4 py-2 text-xs text-tinta-sue">
             {user?.username} · {esDuenio ? 'Dueño' : 'Encargado'}
