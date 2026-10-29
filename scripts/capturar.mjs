@@ -7,9 +7,9 @@
 //
 // El puerto de depuracion se sortea en cada ejecucion: con uno fijo, Edge
 // reutiliza una instancia ajena que ya lo tenga abierto y la navegacion falla.
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { join } from 'node:path';
+import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const [usuario, clave, salida, anchoTxt, ...rutas] = process.argv.slice(2);
@@ -44,6 +44,49 @@ const edge = spawn(
   ],
   { stdio: 'ignore' },
 );
+
+/**
+ * Cerrar Edge y borrar su perfil. Se llama siempre, tambien si algo revienta.
+ *
+ * `edge.kill()` no basta en Windows: Edge se relanza en otro proceso que ya no
+ * es hijo de node, asi que matar el pid que devolvio spawn deja vivo el
+ * navegador con sus ~9 procesos y su perfil de ~900 MB en TEMP. Una vez
+ * quedaron 31 navegadores huerfanos y 23 GB de basura. Por eso se buscan los
+ * procesos por el nombre de ESTE perfil, que es unico por ejecucion.
+ */
+let limpiado = false;
+function limpiar() {
+  if (limpiado) return;
+  limpiado = true;
+  try {
+    edge.kill();
+  } catch {
+    /* ya habia muerto */
+  }
+  try {
+    execFileSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | ` +
+          `Where-Object { $_.CommandLine -like '*${basename(perfil)}*' } | ` +
+          'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
+      ],
+      { stdio: 'ignore', timeout: 20000 },
+    );
+  } catch {
+    /* si powershell no esta, al menos queda el kill de arriba */
+  }
+  try {
+    rmSync(perfil, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    /* lo borrara el sistema; no vale fallar la captura por esto */
+  }
+}
+
+process.on('exit', limpiar);
+for (const senal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(senal, () => process.exit(130));
 
 let objetivo = null;
 for (let i = 0; i < 40 && !objetivo; i++) {
@@ -133,6 +176,13 @@ for (const entrada of rutas) {
   console.log(`${archivo}  (${ancho}x${result.value})`);
 }
 
+// Browser.close apaga el navegador por el propio protocolo, que es lo unico
+// que funciona igual aunque el pid de spawn ya no sea el del navegador.
+try {
+  await cdp('Browser.close');
+} catch {
+  /* si no contesta, de limpiar se encarga limpiar() */
+}
 ws.close();
-edge.kill();
+limpiar();
 process.exit(0);

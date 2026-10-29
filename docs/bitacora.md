@@ -211,6 +211,22 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   `localStorage` y guarda la página entera. El puerto de depuración va
   sorteado, y hay que atacar la pestaña `about:blank`: si se engancha a la
   página de una extensión, Edge contesta "Cannot navigate to invalid URL".
+- **Un navegador lanzado por script no se cierra con `child.kill()` en
+  Windows, y se come el disco.** Es la trampa más cara hasta ahora: entre el
+  27 y el 28 de octubre quedaron **31 Edge huérfanos** (317 procesos, 2,7 GB
+  de RAM) y **25,3 GB** de perfiles en `%TEMP%`, con el disco en 8,4 GB
+  libres. Dos causas que se suman: Edge **se relanza en otro proceso** que ya
+  no es hijo de node, así que matar el pid que devolvió `spawn` no toca al
+  navegador real; y el perfil `--user-data-dir`, que pesa entre 500 MB y
+  930 MB por ejecución, **nadie lo borra**. Desde entonces `capturar.mjs`
+  cierra con `Browser.close` por el propio protocolo, barre por
+  `Get-CimInstance` los `msedge.exe` cuya línea de comandos lleva el nombre de
+  **ese** perfil, y borra la carpeta — todo en una función `limpiar()`
+  enganchada a `process.on('exit')`, para que una captura que falle a la mitad
+  tampoco deje nada. Regla general para cualquier script que arranque algo:
+  **lo que se abre, se cierra en un `finally`, y lo que se escribe en `%TEMP%`
+  se borra ahí mismo.** Y comprobarlo después: `Get-Process msedge` tiene que
+  dar cero.
 
 ### De React
 
@@ -265,6 +281,10 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
    de lo que se añadió sobre lo previsto y lo que quedó fuera.
 6. Probarlo de verdad: `docs/api.http` para la API, el navegador para las
    pantallas. **Lo que no se ejecutó, se dice.**
+7. **No dejar nada encendido.** `Get-Process msedge` en cero y sin carpetas
+   `traza-*` en `%TEMP%`; el backend y Vite, solo si Rafael los va a seguir
+   usando, y dicho en el resumen. Una captura cuesta 900 MB de perfil: treinta
+   capturas sin limpiar llenaron el disco (§5).
 
 ---
 
