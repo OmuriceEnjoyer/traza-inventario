@@ -1,5 +1,6 @@
 package com.traza.backend.controller;
 
+import com.traza.backend.domain.FechasUtil;
 import com.traza.backend.dto.historial.CambioResponseDTO;
 import com.traza.backend.dto.lote.LoteRequestDTO;
 import com.traza.backend.dto.lote.LoteResponseDTO;
@@ -18,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -31,6 +33,7 @@ public class LoteController {
     private final StockService stockService;
     private final HistorialService historialService;
     private final TrazaMapper mapper;
+    private final Clock clock;
 
     /** Registrar una compra. Si el lote entra en la ventana de aviso, nace con su alerta (D18). */
     @PostMapping
@@ -71,7 +74,7 @@ public class LoteController {
         Long empresaId = usuario.getEmpresa().getId();
         int diasAviso = stockService.configuracionDe(empresaId).getDiasAvisoVencimiento();
         int ventana = dias == null ? diasAviso : dias;
-        LocalDate limite = LocalDate.now().plusDays(ventana);
+        LocalDate limite = FechasUtil.hoy(clock).plusDays(ventana);
 
         List<Lote> lotes = loteService.porVencer(empresaId, Integer.MAX_VALUE).stream()
                 .filter(l -> !l.getFechaVencimiento().isAfter(limite))

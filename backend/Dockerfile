@@ -44,7 +44,8 @@ USER traza
 # Render puede sobreescribir esta variable si algun dia hay mas memoria.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65 -XX:+UseSerialGC -Xss512k \
 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m \
--XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
+-XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError \
+-Duser.timezone=America/Lima"
 
 # Informativo: en Render manda la variable PORT, que application.properties ya lee.
 EXPOSE 8080
