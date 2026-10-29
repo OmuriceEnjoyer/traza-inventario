@@ -106,6 +106,17 @@ el insumo ha tenido alguna vez un lote con fecha, para preseleccionar
 
 ---
 
+## 28 de octubre de 2026 — F5 (demo, deshacer y cuenta)
+
+Decidió: Rafael, sobre propuestas de Claude al planificar la F5.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D33** | **En la feria la aplicación corre con los perfiles `prod,demo`.** Eso deja expuestos los dos endpoints de `/dev`: `POST /dev/proceso-diario` (dueño o encargado) y `POST /dev/demo/reiniciar` (dueño **y** de la empresa de demo; cualquier otro recibe 404). El resto de `/dev` no existe. | La feria necesita el restaurante de ejemplo y poder reiniciarlo entre demostraciones: sin `demo` no hay datos que enseñar, y sin el reinicio una demostración estropea la siguiente. Exponer los dos se acepta a sabiendas: el proceso diario es idempotente y solo recalcula alertas de la empresa de quien llama, y el reinicio comprueba además la empresa, así que un visitante que se registre en la misma instancia no puede tocar la demo. Si en algún momento Traza se despliega para un restaurante de verdad, ese despliegue va **solo con `prod`** y los dos endpoints dejan de existir. |
+| **D34** | **"Deshacer" compensa, no borra.** Deshacer un uso o una merma crea un `AJUSTE_ENTRADA` que devuelve la cantidad, marca el movimiento original como `revertido` y lo deja en su sitio; "Lo que se botó" (D25) y "Cuánto te dura" (D23) dejan de contarlo. La ventana del botón es de 8 s y la del servidor, de 10 minutos. | Borrar el movimiento haría imposible distinguir "me equivoqué y lo deshice" de "nunca pasó", que es justo lo que E7 #3 quiere poder contar; y dejarlo contando sería mentir en la única cifra que esa sección promete que es real. La ventana del servidor es mayor que la del botón porque el botón es una comodidad de la pantalla: el límite de verdad lo pone el backend, y pasado ese plazo la corrección se hace desde el detalle del insumo (E7 #1). |
+
+---
+
 ## Pendientes de decidir
 
 | Qué | Cuándo | Estado |

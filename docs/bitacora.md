@@ -10,7 +10,7 @@ y antes de tocar nada.
 
 ---
 
-## 1. Dónde estamos (28 de octubre de 2026)
+## 1. Dónde estamos (28 de octubre de 2026, tarde)
 
 | Fase | Estado |
 |---|---|
@@ -18,20 +18,25 @@ y antes de tocar nada.
 | F2 Modelo de datos | cerrada |
 | F3 API REST | cerrada |
 | F4a Inicio y Stock | cerrada |
-| **F4b 3 toques, Alertas, Compras** | **cerrada** |
-| F5 Ajustes E7, F6 Despliegue, F7 Feria | pendientes |
+| F4b 3 toques, Alertas, Compras | cerrada |
+| **F5 Ajustes E7, demo y cuenta** | **cerrada** |
+| F6 Despliegue, F7 Feria | pendientes |
 
-Cifras que conviene no perder: **36 endpoints**, 34 con `@PreAuthorize` y los
-2 de login/registro públicos a propósito (el nuevo es `GET /insumos/unidades`);
-**141 pruebas** en verde, 12 de integración con Testcontainers incluidas.
-Decisiones cerradas: **D1–D32**.
+Cifras que conviene no perder: **38 endpoints**, 36 con `@PreAuthorize` y los
+2 de login/registro públicos a propósito; **154 pruebas** en verde, 18 de
+integración con Testcontainers incluidas. Decisiones cerradas: **D1–D34**.
 
-La F5 arranca con el frontend completo: Inicio, Stock, registro de compra y de
-uso en 3 toques, Alertas, Compras con sus cuatro bloques y el detalle de
-insumo con edición de lotes e historial.
+La demo ya no son 6 insumos escritos a mano: son **19 insumos de una pollería
+con cuatro semanas de historia**, generados el día que se ejecuta y repetibles
+(semilla fija). Se reinicia con `POST /dev/demo/reiniciar` y tarda unos 20 s.
+Usuarios: `demo` (dueño) y `encargado`, los dos del cargador.
 
-Los datos de demo tienen **6 insumos**, no los ~20 que imagina el prototipo: por
-eso Inicio dice "Todo bien: 1" y no 14. No es un error; se amplían en F5.
+Queda la F6 (despliegue) y la F7 (feria). De lo que estaba en el alcance solo
+faltan, a propósito, D8 (importador CSV) y D26 (gasto en compras).
+
+Inicio ahora dice algo parecido al prototipo: **9 vencen esta semana, 6 por
+comprar, 8 todo bien**. Si sale "Todo bien: 1", la demo es la vieja: hay que
+reiniciarla.
 
 ---
 
@@ -57,6 +62,15 @@ eso Inicio dice "Todo bien: 1" y no 14. No es un error; se amplían en F5.
 - Si una decisión de producto no está en `producto.md`, **preguntar** y anotarla
   en `decisiones.md` con el siguiente número libre.
 - `Material de Referencia/` es **solo lectura**. Nunca modificar, mover ni borrar.
+
+### Lo que la F5 anadio al ciclo
+
+- La demo se reinicia con `POST /dev/demo/reiniciar` (dueño de la empresa de
+  demo). Tarda unos 20 s. Después hay que **volver a entrar**: los usuarios se
+  recrean y el token anterior ya no apunta a nadie.
+- `scripts/capturar.mjs` toma las capturas; con la demo recién reiniciada los
+  **ids de insumo cambian**, así que las rutas `stock/<id>` de una captura
+  anterior ya no sirven.
 
 ### El reporte para la otra IA
 
@@ -213,6 +227,13 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   F4a decían `string` y nadie lo notó hasta que hubo que mandar cantidades de
   vuelta.
 
+### De las migraciones
+
+- **`ddl-auto=update` no puede añadir una columna `NOT NULL` a una tabla con
+  filas.** Hibernate lo intenta, Postgres lo rechaza, Hibernate se lo traga con
+  un aviso y la aplicación arranca; revienta en el primer `select`. La columna
+  nueva lleva `@ColumnDefault`.
+
 ### De los datos que se enseñan
 
 - **Un texto guardado envejece.** El mensaje de una alerta se congela cuando
@@ -223,6 +244,13 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   pide `estado=ACTIVA`.
 - El historial de un insumo **no incluía el de sus lotes**, que es justo lo
   que la gente corrige (E7 #1): salía casi siempre vacío.
+- **Todo lo que se genera "en el pasado" hay que fecharlo a mano**: los
+  servicios toman la hora del `Clock`, así que los movimientos, las alertas y
+  el historial de la demo nacen hoy. Si no se corrigen, la pantalla dice
+  "Registró la compra" hoy junto a un lote comprado hace tres semanas.
+- **Un lote histórico no puede nacer con su fecha de vencimiento ya pasada**:
+  el servicio lo cierra como vencido en el acto y el generador se queda sin
+  stock que gastar. Nacen sin fecha y se les pone al final.
 
 ---
 
@@ -261,20 +289,23 @@ Usuario de demo: `demo` / `Demo2026x` (la clave sale de `DEMO_PASSWORD`).
 
 ---
 
-## 8. Lo siguiente: F5
+## 8. Lo siguiente: F6 (despliegue)
 
-Ajustes de E7, ayudas en pantalla y datos de demo. Lo que ya está anotado:
+Backend y PostgreSQL en Railway, frontend en Vercel (D11), y decidir el
+`ddl-auto` del perfil `prod` (lo previsible para una demo con una sola base es
+quedarse en `update`).
 
-- **"Deshacer" de 5–10 s** en el toast de "Ya la usé" y de los registros: hoy
-  la única salida es corregir el lote desde el detalle del insumo.
-- **Más datos de demo**: con 6 insumos, "Todo bien" dice 1 y no los 14 del
-  prototipo, y casi todo sale "Aún estamos aprendiendo cuánto usas" porque solo
-  Pollo y Papa tienen 4 semanas de usos.
-- **D8** (importador de CSV) y **D26** (cuánto gastaste en compras), si sobra
-  tiempo.
-- El usuario `encargado` / `Demo2026x` se creó a mano para probar los roles; si
-  los datos de demo se recargan, hay que volver a crearlo o meterlo en el
-  cargador.
+En la feria la app corre con **`prod,demo`** (D33): eso deja vivos
+`POST /dev/proceso-diario` y `POST /dev/demo/reiniciar`, los dos con rol y el
+segundo además con la comprobación de empresa. Un despliegue para un
+restaurante de verdad va solo con `prod` y esos dos dejan de existir.
 
-Para probar las pantallas hay `scripts/capturar.mjs` (ver §5), que guarda
+Variables que hay que poner en Railway: `APP_JWT_SECRET` (sin ella la app no
+arranca, D28), `DEMO_PASSWORD` y `DEMO_PASSWORD_ENCARGADO`, las de la base y
+`APP_CORS_ALLOWED_ORIGINS` con el dominio del frontend.
+
+Pendientes de alcance, en este orden si sobra tiempo: **D8** (importador CSV) y
+**D26** (cuánto gastaste en compras).
+
+Para probar pantallas hay `scripts/capturar.mjs` (ver §5), que guarda
 `docs/capturas/*.jpg` a 1280 y 375 sin tocar el navegador a mano.

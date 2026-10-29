@@ -111,7 +111,9 @@ export function ListaDeCompras({
                   type="checkbox"
                   checked={marcado}
                   onChange={() => alternar(item)}
-                  className="mt-1 h-5 w-5 shrink-0 accent-[#b45532]"
+                  /* La casilla se ve de 24 px, pero lo que se toca es la fila
+                     entera: la etiqueta envuelve el nombre y los numeros. */
+                  className="mt-0.5 h-6 w-6 shrink-0 accent-[#b45532]"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-tinta">{item.nombre}</span>

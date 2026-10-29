@@ -91,7 +91,7 @@ export function Inicio() {
                 {inicio.totalPorVencer > inicio.vencePrimero.length && (
                   <Link
                     to="/stock"
-                    className="mt-3 inline-block text-sm font-semibold text-acento-fuerte underline underline-offset-2"
+                    className="toque -ml-2 mt-2 inline-flex items-center px-2 text-sm font-semibold text-acento-fuerte underline underline-offset-4"
                   >
                     Ver los {inicio.totalPorVencer} que vencen
                   </Link>

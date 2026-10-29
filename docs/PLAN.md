@@ -682,19 +682,40 @@ un botón "Marcar como leídas", no automática.
 
 **Objetivo:** cerrar los 4 puntos obligatorios del feedback E7 y dejar la demo lista.
 
-- [ ] **E7 #1 — editar lo registrado:** fecha de vencimiento y cantidad de un lote editables desde el detalle del insumo y desde la fila de Inicio; cada edición deja `CambioRegistro` + `AJUSTE_ENTRADA`/`AJUSTE_SALIDA`, y cambiar la fecha reevalúa las alertas del lote (D21), incluido devolver a `VIGENTE` un lote que estaba `VENCIDO` por un error de tipeo
-- [ ] **E7 #2 — ID interno:** `#0042` / `#L0137` visibles en gris pequeño en Stock, detalle, alertas e historial; el buscador encuentra por código
-- [ ] **E7 #3 — historial:** pestaña por insumo/lote y vista general `/historial` para el dueño, con qué cambió, de qué a qué, quién y cuándo
-- [ ] **E7 #4 — señalización:** una línea de ayuda por sección, leyenda de colores descartable (recordada en `localStorage`), textos en español peruano revisados uno por uno
-- [ ] `/usuarios`: el dueño crea encargados
-- [ ] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo), con ~4 semanas de usos, un insumo con pérdidas repetidas (para "Qué estás comprando de más") y pérdidas en los últimos 7 días y en los 7 anteriores, todo relativo a la fecha de ejecución
+- [x] **E7 #1 — editar lo registrado:** fecha de vencimiento y cantidad de un lote editables desde el detalle del insumo y desde la fila de Inicio; cada edición deja `CambioRegistro` + `AJUSTE_ENTRADA`/`AJUSTE_SALIDA`, y cambiar la fecha reevalúa las alertas del lote (D21), incluido devolver a `VIGENTE` un lote que estaba `VENCIDO` por un error de tipeo
+- [x] **E7 #2 — ID interno:** `#0042` / `#L0137` visibles en gris pequeño en Stock, detalle, alertas e historial; el buscador encuentra por código
+- [x] **E7 #3 — historial:** pestaña por insumo/lote y vista general `/historial` para el dueño, con qué cambió, de qué a qué, quién y cuándo
+- [x] **E7 #4 — señalización:** una línea de ayuda por sección, leyenda de colores descartable (recordada en `localStorage`), textos en español peruano revisados uno por uno
+- [x] `/usuarios`: el dueño crea encargados
+- [x] Datos de demo pulidos y repetibles (un botón o comando que reinicie la demo), con ~4 semanas de usos, un insumo con pérdidas repetidas (para "Qué estás comprando de más") y pérdidas en los últimos 7 días y en los 7 anteriores, todo relativo a la fecha de ejecución
 - [ ] Si sobra tiempo: "Cuánto gastaste en compras" (D26)
-- [ ] **Candidata: "Deshacer" de 5–10 s en el toast de "Ya la usé"**. Es un toque sin confirmación sobre algo que mueve el stock, y equivocarse de fila es fácil; hoy la única salida es editar el lote desde el detalle del insumo
-- [ ] Revisión de accesibilidad mínima: contraste, tamaño de toque ≥ 44 px, nunca solo color
+- [x] **Hecho: "Deshacer" de 5–10 s en el toast de "Ya la usé"**. Es un toque sin confirmación sobre algo que mueve el stock, y equivocarse de fila es fácil; hoy la única salida es editar el lote desde el detalle del insumo
+- [x] Revisión de accesibilidad mínima: contraste, tamaño de toque ≥ 44 px, nunca solo color
 
 **Terminado cuando:** los 4 ajustes de E7 se pueden demostrar en vivo uno por uno, y alguien que nunca vio la app entiende cada sección sin explicación.
 
 **Cómo probarlo:** prueba con una persona ajena al proyecto: que registre una compra, se equivoque de fecha a propósito, la corrija y encuentre la corrección en el historial — sin ayuda.
+
+---
+
+**Cerrada el 28 de octubre de 2026.** Añadido sobre lo previsto: `/historial`
+general con filtros de insumo, tipo y fechas; el menú "Mi cuenta" para no
+meter un quinto destino en la barra (la barra sigue con cuatro para los dos
+roles); `POST /dev/demo/reiniciar` con doble cerrojo (D33); y el usuario
+encargado dentro del cargador, que antes había que crear a mano.
+
+El "Deshacer" (D34) compensa con un ajuste y marca el movimiento como
+revertido: "Lo que se botó" y "Cuánto te dura" dejan de contarlo, pero el
+historial lo sigue contando como lo que pasó.
+
+De E7 #1 falta una cosa: **la edición no se abre desde la fila de Inicio**,
+solo desde el detalle del insumo. En Inicio la fila tiene un único botón —"Ya
+la usé"— y el caso que se quería cubrir ahí (tocarlo sin querer) lo resuelve el
+"Deshacer". Añadir un segundo botón a esa fila habría roto el "de un vistazo"
+que la pantalla promete.
+
+Fuera, a propósito: D8 (importador CSV) y D26 (gasto en compras) siguen sin
+hacer, como estaba previsto. Y el resumen diario por correo (D9) sigue fuera.
 
 ---
 
