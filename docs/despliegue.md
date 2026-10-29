@@ -43,8 +43,15 @@ pueden volver a ver en el panel de Render.
 ## 1. Neon (la base)
 
 1. Entrar a [neon.tech](https://neon.tech) con GitHub → **Create project**.
-2. Nombre `traza`, PostgreSQL 16, y **región `AWS US West 2 (Oregon)`**. El
-   plan es el **Free** y no caduca.
+2. Nombre `traza`, **región `AWS US West 2 (Oregon)`** y, en *Postgres
+   version*, bajar de la 18 que viene puesta a la **16**: es la que usan el
+   `docker-compose` local y las pruebas de integración, y la que conoce el
+   dialecto de Hibernate que trae Spring Boot 3.5. El plan es el **Free** y
+   no caduca.
+
+   El *Database name* se deja en blanco (`neondb`). El nombre da igual —lo
+   que manda es la URL que Neon genera—, y cambiarlo solo añade una pieza
+   más que puede no coincidir.
 
    > La región que importa no es la cercana a Lima, sino la cercana al
    > **backend**: cada pantalla hace varias consultas seguidas, y el viaje
