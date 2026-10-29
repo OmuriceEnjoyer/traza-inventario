@@ -37,6 +37,10 @@ export function FormularioInsumoNuevo({
       .catch(() => toast.error('No se pudieron cargar las unidades.'));
   }, []);
 
+  const laUnidad = unidades.find((u) => u.valor === unidad);
+  const singular = laUnidad?.singular ?? 'unidad';
+  const plural = laUnidad?.plural ?? '';
+
   const completo = nombre.trim() !== '' && unidad !== null && minimo !== '' && Number(costo) > 0;
 
   const guardar = async () => {
@@ -74,9 +78,16 @@ export function FormularioInsumoNuevo({
 
       <div>
         <span className="text-sm font-medium text-tinta">¿En qué se mide?</span>
-        <div className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {/* Dos columnas: con tres, "mililitros" y "bidones" salian cortados
+            y una unidad a medias no se entiende. */}
+        <div className="mt-1 grid grid-cols-2 gap-2">
           {unidades.map((u) => (
-            <Opcion key={u.valor} seleccionada={unidad === u.valor} onClick={() => setUnidad(u.valor)}>
+            <Opcion
+              key={u.valor}
+              seleccionada={unidad === u.valor}
+              onClick={() => setUnidad(u.valor)}
+              textoCompleto
+            >
               {u.plural}
             </Opcion>
           ))}
@@ -85,7 +96,9 @@ export function FormularioInsumoNuevo({
 
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
-          <span className="text-sm font-medium text-tinta">Mínimo</span>
+          <span className="text-sm font-medium text-tinta">
+            Mínimo{plural && ` (${plural})`}
+          </span>
           <input
             type="number"
             inputMode="decimal"
@@ -97,7 +110,7 @@ export function FormularioInsumoNuevo({
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-tinta">Costo por {unidades.find((u) => u.valor === unidad)?.singular ?? 'unidad'}</span>
+          <span className="text-sm font-medium text-tinta">Costo por {singular}</span>
           <input
             type="number"
             inputMode="decimal"
@@ -110,7 +123,11 @@ export function FormularioInsumoNuevo({
         </label>
       </div>
       <p className="text-xs text-tinta-sue">
-        El costo aproximado es lo que permite que las cifras en soles de Compras no salgan en cero.
+        <strong className="font-semibold text-tinta">Mínimo</strong>: cuando quede menos de eso,
+        Traza te avisa de que toca comprar. <strong className="font-semibold text-tinta">Costo</strong>
+        : lo que te cuesta aproximadamente {singular === 'unidad' ? 'cada uno' : `un ${singular}`};
+        es lo que permite que las cifras en soles de Compras no salgan en cero. Los dos se pueden
+        cambiar después desde el insumo.
       </p>
 
       <div className="flex gap-2">

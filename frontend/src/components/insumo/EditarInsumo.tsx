@@ -62,7 +62,7 @@ export function EditarInsumo({
           />
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-tinta">Costo de referencia</span>
+          <span className="text-sm font-medium text-tinta">Costo por unidad</span>
           <input
             type="number"
             inputMode="decimal"
@@ -74,6 +74,12 @@ export function EditarInsumo({
           />
         </label>
       </div>
+      <p className="text-xs text-tinta-sue">
+        <strong className="font-semibold text-tinta">Mínimo</strong>: cuando quede menos de eso,
+        Traza avisa de que toca comprar. Ahora avisa por debajo de {insumo.minimoEtiqueta}.{' '}
+        <strong className="font-semibold text-tinta">Costo</strong>: lo que cuesta aproximadamente,
+        y es de donde salen los soles de Compras.
+      </p>
 
       <div className="flex gap-2">
         <button

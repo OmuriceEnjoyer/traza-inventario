@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { registrarCompra } from '../api/lotes';
 import { usarInsumo } from '../api/movimientos';
@@ -7,6 +8,7 @@ import { mensajeDeError } from '../api/errores';
 import { avisarConDeshacer } from '../utils/deshacer';
 import { useAuth } from '../contexts/AuthContext';
 import { useRegistro } from '../hooks/useRegistro';
+import { DarDeBaja } from '../components/insumo/DarDeBaja';
 import { Paso } from '../components/registro/Paso';
 import { Opcion } from '../components/registro/Opcion';
 import { ElegirVencimiento } from '../components/registro/ElegirVencimiento';
@@ -47,14 +49,29 @@ export function Registrar({ modo }: { modo: Modo }) {
   const textos = TEXTOS[modo];
   const navegar = useNavigate();
   const { user } = useAuth();
-  const { frecuentes, stock, hoy, cargando, error, recargar, etiquetar } = useRegistro();
+  const {
+    frecuentes,
+    stock,
+    hoy,
+    cargando,
+    error,
+    recargar,
+    etiquetar,
+    agregarALaLista,
+    quitarDeLaLista,
+  } = useRegistro();
 
   const [insumo, setInsumo] = useState<InsumoFrecuente | null>(null);
   const [cantidad, setCantidad] = useState<CantidadFrecuente | null>(null);
   const [vencimiento, setVencimiento] = useState<Vencimiento | null>(null);
   const [otraCantidad, setOtraCantidad] = useState(false);
   const [creandoInsumo, setCreandoInsumo] = useState(false);
+  const [bajaDe, setBajaDe] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
+
+  /* Dar de baja es del dueño (D31) y solo tiene sentido en la lista de
+     compra: en "− Usé" lo que estorba es no encontrar lo que ya tienes. */
+  const puedeDarDeBaja = user?.role === 'DUENO' && modo === 'compra';
 
   const elInsumo = insumo ? stock[insumo.id] : null;
 
@@ -88,17 +105,14 @@ export function Registrar({ modo }: { modo: Modo }) {
     setOtraCantidad(false);
   };
 
-  /** Un insumo recién creado entra elegido: el flujo sigue en el paso 2. */
-  const insumoCreado = (creado: Insumo) => {
+  /**
+   * Un insumo recién creado entra elegido y además se cuela en la lista: el
+   * flujo sigue en el paso 2, pero el nombre tiene que quedar a la vista
+   * junto a los demás, o parece que lo que acabas de crear se perdió.
+   */
+  const insumoCreado = async (creado: Insumo) => {
     setCreandoInsumo(false);
-    elegirInsumo({
-      id: creado.id,
-      codigo: creado.codigo,
-      nombre: creado.nombre,
-      unidad: creado.unidad,
-      cantidadesFrecuentes: [],
-      cantidadesUsoFrecuentes: [],
-    });
+    elegirInsumo(await agregarALaLista(creado));
   };
 
   const guardar = async () => {
@@ -158,21 +172,50 @@ export function Registrar({ modo }: { modo: Modo }) {
             <Paso numero={1} titulo={textos.paso1} activo elegido={insumo?.nombre}>
               {creandoInsumo ? (
                 <FormularioInsumoNuevo
-                  onCreado={insumoCreado}
+                  onCreado={(creado) => void insumoCreado(creado)}
                   onCancelar={() => setCreandoInsumo(false)}
                 />
               ) : (
                 <div className="space-y-2">
-                  {frecuentes.map((f) => (
-                    <Opcion
-                      key={f.id}
-                      seleccionada={insumo?.id === f.id}
-                      onClick={() => elegirInsumo(f)}
-                      detalle={modo === 'uso' ? stock[f.id]?.hayEtiqueta : `#${f.codigo}`}
-                    >
-                      {f.nombre}
-                    </Opcion>
-                  ))}
+                  {frecuentes.map((f) =>
+                    bajaDe === f.id ? (
+                      <DarDeBaja
+                        key={f.id}
+                        id={f.id}
+                        nombre={f.nombre}
+                        empiezaPreguntando
+                        onCancelar={() => setBajaDe(null)}
+                        onHecho={() => {
+                          quitarDeLaLista(f.id);
+                          setBajaDe(null);
+                          if (insumo?.id === f.id) setInsumo(null);
+                        }}
+                      />
+                    ) : (
+                      <Opcion
+                        key={f.id}
+                        seleccionada={insumo?.id === f.id}
+                        onClick={() => elegirInsumo(f)}
+                        detalle={modo === 'uso' ? stock[f.id]?.hayEtiqueta : `#${f.codigo}`}
+                        /* Quitar una sugerencia que sobra, sin ir hasta la
+                           ficha. Solo el dueño: la baja es suya (D31). */
+                        accion={
+                          puedeDarDeBaja ? (
+                            <button
+                              type="button"
+                              onClick={() => setBajaDe(f.id)}
+                              aria-label={`Dejar de usar ${f.nombre}`}
+                              className="toque shrink-0 rounded-xl border border-borde px-3 text-tinta-sue hover:border-rojo hover:text-rojo"
+                            >
+                              <Trash2 size={18} aria-hidden />
+                            </button>
+                          ) : undefined
+                        }
+                      >
+                        {f.nombre}
+                      </Opcion>
+                    ),
+                  )}
 
                   {modo === 'compra' &&
                     (user?.role === 'DUENO' ? (

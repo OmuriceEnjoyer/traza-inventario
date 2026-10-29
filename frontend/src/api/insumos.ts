@@ -42,6 +42,15 @@ export async function editarInsumo(id: number, insumo: NuevoInsumo): Promise<Ins
   return data;
 }
 
+/**
+ * Dar de baja un insumo (D12). No borra nada: lo marca inactivo, así que el
+ * historial y las cifras de Compras siguen cuadrando. El backend contesta 409
+ * si todavía queda stock.
+ */
+export async function darDeBajaInsumo(id: number): Promise<void> {
+  await apiClient.delete(`/insumos/${id}`);
+}
+
 /** Las 16 unidades con su texto; la tabla vive en el backend (D6). */
 export async function listarUnidades(): Promise<UnidadInfo[]> {
   const { data } = await apiClient.get<UnidadInfo[]>('/insumos/unidades');

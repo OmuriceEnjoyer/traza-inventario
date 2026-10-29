@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useInsumo } from '../hooks/useInsumo';
+import { DarDeBaja } from '../components/insumo/DarDeBaja';
 import { EditarInsumo } from '../components/insumo/EditarInsumo';
 import { FilaLote } from '../components/insumo/FilaLote';
 import { Historial } from '../components/insumo/Historial';
@@ -20,6 +21,7 @@ import { Skeleton } from '../components/ui/Skeleton';
  */
 export function InsumoDetalle() {
   const { id } = useParams();
+  const navegar = useNavigate();
   const { user } = useAuth();
   const { detalle, historial, cargando, error, recargar, guardarInsumo, guardarLote } = useInsumo(
     Number(id),
@@ -85,14 +87,21 @@ export function InsumoDetalle() {
               onCerrar={() => setEditando(false)}
             />
           ) : (
-            <button
-              type="button"
-              onClick={() => setEditando(true)}
-              className="toque mt-3 inline-flex items-center gap-2 rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
-            >
-              <Pencil size={16} aria-hidden />
-              Editar insumo
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setEditando(true)}
+                className="toque inline-flex items-center gap-2 rounded-xl border border-tinta/25 px-4 text-sm font-medium text-tinta"
+              >
+                <Pencil size={16} aria-hidden />
+                Editar insumo
+              </button>
+              <DarDeBaja
+                id={insumo.id}
+                nombre={insumo.nombre}
+                onHecho={() => navegar('/stock')}
+              />
+            </div>
           ))}
       </section>
 

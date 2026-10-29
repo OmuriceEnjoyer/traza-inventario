@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,9 +29,23 @@ public class InsumoService {
     private static final int DIAS_FRECUENTES = 30;
     private static final int CANTIDADES_FRECUENTES = 3;
 
-    /** Lo que se ofrece cuando el insumo no tiene compras ni usos todavia (D32). */
+    /**
+     * Lo que se ofrece cuando el insumo no tiene compras ni usos todavia (D32,
+     * afinado en D38): depende de la unidad, porque nadie compra 1 gramo de
+     * culantro ni 24 sacos de papa. Para las unidades que no estan aqui valen
+     * el 1, 2 y 5 de siempre.
+     */
     private static final List<BigDecimal> CANTIDADES_POR_DEFECTO =
-            List.of(BigDecimal.ONE, BigDecimal.TWO, BigDecimal.valueOf(5));
+            cantidades(1, 2, 5);
+
+    private static final Map<Unidad, List<BigDecimal>> CANTIDADES_POR_UNIDAD = Map.of(
+            Unidad.GRAMO, cantidades(50, 100, 250),
+            Unidad.MILILITRO, cantidades(50, 100, 250),
+            Unidad.UNIDAD, cantidades(6, 12, 24));
+
+    private static List<BigDecimal> cantidades(int... valores) {
+        return Arrays.stream(valores).mapToObj(BigDecimal::valueOf).toList();
+    }
 
     private final InsumoRepository insumoRepository;
     private final LoteRepository loteRepository;
@@ -175,8 +190,10 @@ public class InsumoService {
                 .limit(limite)
                 .map(i -> new Frecuente(
                         i,
-                        frecuentesDe(movimientoRepository.cantidadesDeCompraFrecuentes(i.getId())),
-                        frecuentesDe(movimientoRepository.cantidadesDeUsoFrecuentes(i.getId()))))
+                        frecuentesDe(movimientoRepository.cantidadesDeCompraFrecuentes(i.getId()),
+                                i.getUnidad()),
+                        frecuentesDe(movimientoRepository.cantidadesDeUsoFrecuentes(i.getId()),
+                                i.getUnidad())))
                 .toList();
     }
 
@@ -185,12 +202,14 @@ public class InsumoService {
      * el insumo todavia no tiene historia: la columna 2 de la pantalla de 3
      * toques no puede salir vacia, porque entonces el unico camino es teclear.
      */
-    private List<BigDecimal> frecuentesDe(List<Object[]> filas) {
+    private List<BigDecimal> frecuentesDe(List<Object[]> filas, Unidad unidad) {
         List<BigDecimal> cantidades = filas.stream()
                 .map(fila -> (BigDecimal) fila[0])
                 .limit(CANTIDADES_FRECUENTES)
                 .toList();
-        return cantidades.isEmpty() ? CANTIDADES_POR_DEFECTO : cantidades;
+        return cantidades.isEmpty()
+                ? CANTIDADES_POR_UNIDAD.getOrDefault(unidad, CANTIDADES_POR_DEFECTO)
+                : cantidades;
     }
 
     public record Detalle(Insumo insumo, List<Lote> lotes, List<Movimiento> ultimosMovimientos) {

@@ -93,6 +93,39 @@ class InsumoServiceTest {
     }
 
     @Test
+    @DisplayName("el relleno va con la unidad: gramos de 50 en 50, no de 1 en 1 (D38)")
+    void elRellenoDependeDeLaUnidad() {
+        Insumo culantro = TestDatos.insumo(empresa, 2L, "Culantro", Unidad.GRAMO, "200", "0.02");
+        when(insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(anyLong()))
+                .thenReturn(List.of(culantro));
+        when(movimientoRepository.cantidadesDeCompraFrecuentes(2L)).thenReturn(List.of());
+        when(movimientoRepository.cantidadesDeUsoFrecuentes(2L)).thenReturn(List.of());
+
+        InsumoService.Frecuente frecuente = servicio.frecuentes(empresa.getId(), 8).getFirst();
+
+        assertThat(frecuente.cantidadesFrecuentes())
+                .as("nadie compra 1 gramo de culantro")
+                .containsExactly(BigDecimal.valueOf(50), BigDecimal.valueOf(100),
+                        BigDecimal.valueOf(250));
+    }
+
+    @Test
+    @DisplayName("las unidades sueltas se cuentan por docenas: 6, 12 y 24 (D38)")
+    void lasUnidadesVanDeSeisEnSeis() {
+        Insumo huevo = TestDatos.insumo(empresa, 3L, "Huevo", Unidad.UNIDAD, "30", "0.50");
+        when(insumoRepository.findByEmpresaIdAndActivoTrueOrderByNombreAsc(anyLong()))
+                .thenReturn(List.of(huevo));
+        when(movimientoRepository.cantidadesDeCompraFrecuentes(3L)).thenReturn(List.of());
+        when(movimientoRepository.cantidadesDeUsoFrecuentes(3L)).thenReturn(List.of());
+
+        InsumoService.Frecuente frecuente = servicio.frecuentes(empresa.getId(), 8).getFirst();
+
+        assertThat(frecuente.cantidadesFrecuentes())
+                .containsExactly(BigDecimal.valueOf(6), BigDecimal.valueOf(12),
+                        BigDecimal.valueOf(24));
+    }
+
+    @Test
     @DisplayName("nunca se ofrecen mas de 3 cantidades por columna")
     void comoMuchoTresCantidades() {
         when(movimientoRepository.cantidadesDeCompraFrecuentes(1L))
