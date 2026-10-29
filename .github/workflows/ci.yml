@@ -14,20 +14,9 @@ jobs:
     name: Backend (mvnw test)
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        ports:
-          - 5432:5432
-        env:
-          POSTGRES_DB: traza_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    # Sin servicio de PostgreSQL: las pruebas de integracion levantan el suyo
+    # con Testcontainers y las demas son de rodaja o H2. El que habia aqui no
+    # lo usaba nadie y solo costaba arranque.
 
     steps:
       - name: Checkout codigo
@@ -44,14 +33,11 @@ jobs:
         working-directory: backend
         shell: bash
         env:
-          DB_NAME: traza_test
-          DB_USER: postgres
-          DB_PASSWORD: postgres
           APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
         run: |
           # Un secreto distinto en cada ejecucion, que no vive en el repo: lo
           # unico que hace falta es que exista y sea largo (D28). El de
-          # produccion vive en Railway.
+          # produccion vive en Render.
           export APP_JWT_SECRET="$(openssl rand -base64 48)"
           ./mvnw test -B
 
