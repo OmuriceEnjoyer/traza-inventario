@@ -88,6 +88,8 @@ export interface Inicio {
   fecha: string;
   vencenEstaSemana: number;
   porComprar: number;
+  /** De los "por comprar", los que están en cero (D41). */
+  agotados: number;
   todoBien: number;
   vencePrimero: Lote[];
   totalPorVencer: number;

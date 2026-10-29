@@ -129,6 +129,21 @@ Decidió: Rafael, sobre propuestas de Claude al planificar la F6.
 
 ---
 
+## 29 de octubre de 2026 — lo que salió de usar la app
+
+Decidió: Rafael, probando Traza como la usaría un restaurante y reportando lo
+que chirriaba. Ninguna cambia el alcance; todas vienen de que algo no se
+entendía o avisaba tarde.
+
+| # | Decisión | Motivo |
+|---|---|---|
+| **D38** | **Las cantidades que se ofrecen cuando un insumo no tiene historia dependen de la unidad**, y la tabla vive en el enum `Unidad`: gramos y mililitros van 50 / 100 / 250, las unidades sueltas 6 / 12 / 24, y el resto se queda en el 1 / 2 / 5 de D32. La pantalla las recibe con la lista de unidades, no las inventa. | «Nadie compra 1 gramo de culantro.» Con el relleno fijo, la columna de cantidades era inútil justo en los insumos que más se compran a ojo, y el único camino quedaba ser teclear, que es lo que D32 quería evitar. Van en el enum y no en el servicio porque son conocimiento de la unidad, y así la pantalla de «Otro…» puede ofrecerlas sin que haya dos tablas (D6). |
+| **D39** | **Un insumo nuevo se crea junto con la compra, en una sola transacción.** El formulario de «Otro…» no llama a `POST /insumos`: devuelve un borrador, y `POST /lotes` acepta `insumoNuevo`. Cancelar a medias no deja nada, y la pantalla avisa antes de soltar lo tecleado. | Crear el insumo en el acto dejaba basura en cuanto alguien se arrepentía: una «zanahoria» sin stock, sin compras y sin historia, que además salía como sugerencia la próxima vez. Dos llamadas no se pueden deshacer a mano sin inventar una compensación; una transacción sí, y el backend ya la tenía a mano. Crear el insumo sigue siendo del dueño (D31) también por este camino. |
+| **D40** | **El aviso de stock bajo sale en el momento, no solo a las 00:05.** Crear un insumo, editar su mínimo y cualquier ajuste —incluido «Deshacer»— publican el mismo evento que un uso, y es ese evento el que crea o resuelve la alerta. | La promesa de Traza es avisar antes, y un aviso que llega de madrugada de algo que se acabó a media tarde no avisa de nada: el dueño ya se enteró solo. Faltaban tres caminos por donde el stock se movía sin que nadie mirase el mínimo. El más visible: deshacer un uso devolvía la cantidad pero dejaba la alerta diciendo «quedan 0» con el lote lleno. Se descartó el margen de 30 segundos antes de avisar: retrasa lo que de verdad se acabó para arreglar un caso que el propio evento ya resuelve. |
+| **D41** | **Cero no es «queda poco»: es «agotado».** En Stock la etiqueta dice **Agotado** cuando no queda nada, y el contador «Por comprar» de Inicio se pinta **rojo** —con la palabra al lado, «· 2 agotados»— en cuanto hay un insumo en cero. El estado interno no cambia; cambia la palabra y el color. | Ámbar significa «queda poco». Con todo en cero, Inicio enseñaba un número ámbar y tranquilo mientras la cocina no tenía nada, que es exactamente el momento en el que la app tiene que gritar. Y en una cocina «queda poco» y «no queda nada» son dos situaciones distintas: la segunda no admite esperar a mañana. |
+
+---
+
 ## Pendientes de decidir
 
 Ninguna. El `ddl-auto` del perfil `prod`, que era la última abierta, se cerró

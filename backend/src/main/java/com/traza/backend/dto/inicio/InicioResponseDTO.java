@@ -15,6 +15,8 @@ import java.util.List;
 public record InicioResponseDTO(LocalDate fecha,
                                 int vencenEstaSemana,
                                 int porComprar,
+                                /** De los "por comprar", los que están en cero (D41). */
+                                int agotados,
                                 int todoBien,
                                 List<LoteResponseDTO> vencePrimero,
                                 int totalPorVencer) {

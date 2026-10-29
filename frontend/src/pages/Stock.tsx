@@ -16,7 +16,7 @@ export function Stock() {
     <div>
       <PageHeader
         title="Stock"
-        ayuda="Lo que tienes frente a tu mínimo. El color y la palabra dicen cómo está cada insumo."
+        ayuda="Lo que tienes de cada insumo, frente al mínimo que fijaste."
         acciones={
           /* En celular el buscador baja a su propia fila, a ancho completo: en
              la misma linea que los dos botones quedaba un campo de dos palabras

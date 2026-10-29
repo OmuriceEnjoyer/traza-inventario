@@ -25,7 +25,7 @@ export function Inicio() {
     <div>
       <PageHeader
         title="Inicio"
-        ayuda="Aquí ves lo que vence primero. Toca «Ya la usé» cuando lo uses."
+        ayuda="Toca «Ya la usé» si gastaste la compra entera, o «Usé una parte» si sobró algo."
         aside={inicio ? fechaLarga(inicio.fecha) : undefined}
       />
 
@@ -58,10 +58,19 @@ export function Inicio() {
               etiqueta="Vencen esta semana"
               tono={inicio.vencenEstaSemana > 0 ? 'rojo' : 'neutro'}
             />
+            {/* Ambar es "queda poco"; si algo esta en cero ya no queda poco,
+                no queda nada, y eso es rojo. La palabra lo dice al lado, que
+                el color nunca va solo (regla 2 de CLAUDE.md). D41. */}
             <StatCard
               valor={inicio.porComprar}
-              etiqueta="Por comprar"
-              tono={inicio.porComprar > 0 ? 'ambar' : 'neutro'}
+              etiqueta={
+                inicio.agotados === 0
+                  ? 'Por comprar'
+                  : `Por comprar · ${inicio.agotados} agotado${inicio.agotados === 1 ? '' : 's'}`
+              }
+              tono={
+                inicio.agotados > 0 ? 'rojo' : inicio.porComprar > 0 ? 'ambar' : 'neutro'
+              }
             />
             <StatCard valor={inicio.todoBien} etiqueta="Todo bien" tono="verde" />
           </div>
@@ -81,7 +90,7 @@ export function Inicio() {
                     <FilaVencimiento
                       key={lote.id}
                       lote={lote}
-                      onUsar={(l) => void usarLote(l)}
+                      onUsar={(l, cantidad) => void usarLote(l, cantidad)}
                       usando={usando === lote.id}
                     />
                   ))}

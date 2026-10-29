@@ -54,6 +54,13 @@ public class InicioService {
                 .map(Insumo::getId)
                 .collect(Collectors.toSet());
 
+        // De los que hay que comprar, cuantos no son "poco" sino "nada": el
+        // contador de Inicio se pinta rojo en cuanto hay uno (D41).
+        long agotados = activos.stream()
+                .filter(i -> porComprar.contains(i.getId()))
+                .filter(i -> stock.getOrDefault(i.getId(), BigDecimal.ZERO).signum() <= 0)
+                .count();
+
         // Un insumo que esté en las dos primeras cuenta en las dos, pero nunca
         // en "todo bien": no se puede estar bien y por comprar a la vez.
         long todoBien = activos.stream()
@@ -65,6 +72,7 @@ public class InicioService {
                 hoy,
                 vencenEstaSemana.size(),
                 porComprar.size(),
+                (int) agotados,
                 (int) todoBien,
                 porVencer.stream().limit(LOTES_EN_INICIO).toList(),
                 porVencer.size());
@@ -73,11 +81,14 @@ public class InicioService {
     /**
      * @param porComprar insumos con stock por debajo del mínimo (D13; el rótulo
      *                   en pantalla es "Por comprar", no "Stock bajo")
+     * @param agotados   de esos, los que están en cero: no es lo mismo que
+     *                   quede poco a que no quede nada (D41)
      * @param totalPorVencer para el "ver todos" cuando hay más de 10
      */
     public record Inicio(LocalDate fecha,
                          int vencenEstaSemana,
                          int porComprar,
+                         int agotados,
                          int todoBien,
                          List<Lote> vencePrimero,
                          int totalPorVencer) {

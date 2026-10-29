@@ -34,6 +34,7 @@ public class InicioController {
                 .fecha(inicio.fecha())
                 .vencenEstaSemana(inicio.vencenEstaSemana())
                 .porComprar(inicio.porComprar())
+                .agotados(inicio.agotados())
                 .todoBien(inicio.todoBien())
                 .vencePrimero(mapper.aLotes(inicio.vencePrimero(), diasAviso))
                 .totalPorVencer(inicio.totalPorVencer())

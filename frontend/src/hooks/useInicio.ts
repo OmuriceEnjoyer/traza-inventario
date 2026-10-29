@@ -48,13 +48,18 @@ export function useInicio() {
   }, [cargar]);
 
   const usarLote = useCallback(
-    async (lote: Lote) => {
+    async (lote: Lote, cantidad?: number) => {
       setUsando(lote.id);
       try {
-        const resultado = await usarLoteApi(lote.id);
-        // Con las palabras de la API: ya vienen pluralizadas.
+        const resultado = await usarLoteApi(lote.id, cantidad);
+        // Con las palabras de la API: ya vienen pluralizadas. Si se uso solo
+        // una parte, la cantidad buena es la del movimiento, no la del lote.
+        // La etiqueta del movimiento viene con el signo de salida ("− 50
+        // gramos"), que aquí sobra: la frase ya dice que se usó.
+        const cuanto = (resultado.movimientos[0]?.cantidadEtiqueta ?? lote.cantidadEtiqueta)
+          .replace(/^[−-]\s*/, '');
         avisarConDeshacer(
-          `Registrado: ${lote.cantidadEtiqueta} de ${lote.insumoNombre}`,
+          `Registrado: ${cuanto} de ${lote.insumoNombre}`,
           resultado.movimientos.map((m) => m.id),
           cargar,
         );

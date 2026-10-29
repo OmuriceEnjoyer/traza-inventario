@@ -69,7 +69,7 @@ export function Historial() {
     <div>
       <PageHeader
         title="Historial"
-        ayuda="Todo lo que se ha corregido en tu restaurante: qué cambió, quién lo hizo y cuándo."
+        ayuda="Qué se cambió, de qué a qué, quién lo hizo y cuándo."
       />
 
       <div className="mb-4 grid gap-3 rounded-tarjeta border border-borde bg-superficie p-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -102,7 +102,7 @@ export function ListaDeCompras({
   return (
     <Seccion
       titulo="Lista de compras"
-      ayuda="Lo que está bajo tu mínimo y cuánto comprar para volver a él. Marca lo que ya compraste."
+      ayuda="Lo que está bajo tu mínimo. Marca lo que ya compraste y corrige la cantidad si llevaste otra."
       vacio="Nada que comprar: todo está sobre tu mínimo."
       hayDatos={items.length > 0}
       acciones={

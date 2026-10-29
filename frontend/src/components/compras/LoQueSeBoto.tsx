@@ -21,7 +21,7 @@ export function LoQueSeBoto({ botado }: { botado: Botado }) {
       titulo="Lo que se botó"
       ayuda={`Lo que se perdió entre el ${fechaLarga(botado.desde)} y el ${fechaLarga(
         botado.hasta,
-      )}. Es un número real, no una estimación.`}
+      )}.`}
       vacio="No se botó nada en los últimos 7 días."
       hayDatos={hayPerdidas}
     >

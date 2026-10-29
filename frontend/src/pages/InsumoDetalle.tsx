@@ -57,7 +57,7 @@ export function InsumoDetalle() {
 
       <PageHeader
         title={insumo.nombre}
-        ayuda="Lo que queda de cada compra y lo que se ha corregido. Toca «Corregir» si algo se registró mal."
+        ayuda="Lo que queda de cada compra, y todo lo que se ha corregido."
         aside={`#${insumo.codigo}`}
       />
 
