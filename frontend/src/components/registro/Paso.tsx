@@ -31,7 +31,7 @@ export function Paso({ numero, titulo, elegido, activo, children }: PasoProps) {
         </span>
         <h2 className="font-display text-lg font-bold text-tinta">{titulo}</h2>
       </div>
-      {elegido && <p className="mb-3 text-sm font-medium text-acento-fuerte">{elegido}</p>}
+      {elegido && <p className="mb-3 text-base font-semibold text-acento-fuerte">{elegido}</p>}
       {children}
     </section>
   );

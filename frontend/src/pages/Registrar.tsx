@@ -214,6 +214,16 @@ export function Registrar({ modo }: { modo: Modo }) {
                 />
               ) : (
                 <div className="space-y-2">
+                  {/* El insumo que se acaba de escribir todavía no está en la
+                      lista —no existe hasta que se guarde la compra (D39)—,
+                      pero tiene que verse como los demás y no solo como el
+                      rótulo pequeño de arriba, o parece que se perdió. */}
+                  {insumo?.id === BORRADOR && (
+                    <Opcion seleccionada onClick={() => {}} detalle="nuevo">
+                      {insumo.nombre}
+                    </Opcion>
+                  )}
+
                   {frecuentes.map((f) =>
                     bajaDe === f.id ? (
                       <DarDeBaja
