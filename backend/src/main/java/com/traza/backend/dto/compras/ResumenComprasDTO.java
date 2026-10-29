@@ -81,6 +81,10 @@ public record ResumenComprasDTO(List<CoberturaDTO> cobertura,
      */
     @Builder
     public record ItemBotadoDTO(int id,
+                                /** El dia de la perdida, para no confundir dos eventos del mismo lote. */
+                                LocalDate fecha,
+                                /** "lun 26 oct". */
+                                String fechaEtiqueta,
                                 Long loteId,
                                 String loteCodigo,
                                 String insumoNombre,

@@ -40,6 +40,8 @@ export function InsumoDetalle() {
   }
 
   const { insumo, lotes, ultimosMovimientos } = detalle;
+  const vigentes = lotes.filter((l) => l.estado === 'VIGENTE');
+  const cerrados = lotes.filter((l) => l.estado !== 'VIGENTE');
 
   return (
     <div>
@@ -97,15 +99,36 @@ export function InsumoDetalle() {
       <div className="mt-3 space-y-3">
         <Seccion
           titulo="Compras"
-          ayuda="Cada compra con lo que queda de ella. Corrige la cantidad o la fecha si te equivocaste al registrarla."
+          ayuda="Lo que queda de cada compra. Corrige la cantidad o la fecha si te equivocaste al registrarla."
           vacio="Todavía no hay compras registradas de este insumo."
           hayDatos={lotes.length > 0}
         >
           <ul className="space-y-2">
-            {lotes.map((lote) => (
+            {vigentes.map((lote) => (
               <FilaLote key={lote.id} lote={lote} onGuardar={guardarLote} />
             ))}
           </ul>
+
+          {vigentes.length === 0 && cerrados.length > 0 && (
+            <p className="text-sm text-tinta">
+              No queda nada de este insumo. Abajo están las compras anteriores.
+            </p>
+          )}
+
+          {/* Las compras cerradas se pliegan: son historia y, desplegadas,
+              empujaban fuera de pantalla lo que todavia esta en la cocina. */}
+          {cerrados.length > 0 && (
+            <details className="mt-3">
+              <summary className="toque flex cursor-pointer items-center text-sm font-medium text-tinta-sue">
+                Compras anteriores ({cerrados.length})
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {cerrados.map((lote) => (
+                  <FilaLote key={lote.id} lote={lote} cerrado onGuardar={guardarLote} />
+                ))}
+              </ul>
+            </details>
+          )}
         </Seccion>
 
         <Seccion

@@ -16,6 +16,11 @@ public record CambioResponseDTO(Long id,
                                 String entidadCodigo,
                                 TipoCambio tipoCambio,
                                 String campo,
+                                /**
+                                 * La frase que se lee en pantalla: "Registró la compra",
+                                 * "Corrigió la fecha de vencimiento: 27/11/2026 → 29/10/2026".
+                                 */
+                                String resumen,
                                 String valorAnterior,
                                 String valorNuevo) {
 }

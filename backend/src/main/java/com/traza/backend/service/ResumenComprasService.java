@@ -199,6 +199,7 @@ public class ResumenComprasService {
                         m.getCantidad(),
                         m.getInsumo().getUnidad(),
                         m.getValorizado(),
+                        m.getFecha().toLocalDate(),
                         Motivo.SE_MALOGRO)));
 
         loteRepository.cerradosEntre(empresaId, desde, hasta).stream()
@@ -210,6 +211,7 @@ public class ResumenComprasService {
                         l.getCantidadPerdida(),
                         l.getInsumo().getUnidad(),
                         l.getValorPerdido(),
+                        l.getFechaCierre().toLocalDate(),
                         Motivo.VENCIO)));
 
         return eventos;

@@ -1,6 +1,8 @@
 package com.traza.backend.controller;
 
 import com.traza.backend.domain.ConsumoCalculator;
+import com.traza.backend.domain.FechasUtil;
+import com.traza.backend.domain.SobrecompraCalculator;
 import com.traza.backend.domain.PerdidasCalculator;
 import com.traza.backend.dto.compras.*;
 import com.traza.backend.dto.compras.ResumenComprasDTO.*;
@@ -167,11 +169,14 @@ public class ComprasController {
                 .lotesPerdidos(detalle.lotesPerdidos())
                 .lotesCerrados(detalle.lotesCerrados())
                 .cantidadPerdida(detalle.cantidadPerdida())
-                // "se botaron 2 de los ultimos 5 baldes": la unidad va una
-                // sola vez, al final, como en producto.md.
-                .resumenEtiqueta("se botaron %s de los últimos %s".formatted(
-                        detalle.cantidadPerdida().stripTrailingZeros().toPlainString(),
-                        TrazaMapper.cantidadConUnidad(detalle.cantidadComprada(), insumo.getUnidad())))
+                // "se botaron 2 de los ultimos 5 baldes en los ultimos 30 dias":
+                // la unidad va una sola vez y la ventana se dice, porque sin
+                // ella un "7 de 7" parece que se bota todo siempre.
+                .resumenEtiqueta("en los últimos %d días se botaron %s de los %s comprados"
+                        .formatted(SobrecompraCalculator.DIAS_VENTANA,
+                                detalle.cantidadPerdida().stripTrailingZeros().toPlainString(),
+                                TrazaMapper.cantidadConUnidad(detalle.cantidadComprada(),
+                                        insumo.getUnidad())))
                 .compraTipica(detalle.compraTipica())
                 .compraSugerida(detalle.compraSugerida())
                 .sugerenciaEtiqueta(detalle.haySugerencia()
@@ -196,6 +201,8 @@ public class ComprasController {
                             .loteCodigo(evento.loteCodigo())
                             .insumoNombre(evento.insumoNombre())
                             .cantidad(evento.cantidad())
+                            .fecha(evento.fecha())
+                            .fechaEtiqueta(FechasUtil.diaCorto(evento.fecha()))
                             .cantidadEtiqueta(TrazaMapper.cantidadConUnidad(
                                     evento.cantidad(), evento.unidad()))
                             .unidad(evento.unidad())

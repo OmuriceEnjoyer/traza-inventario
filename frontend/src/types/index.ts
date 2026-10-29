@@ -280,6 +280,9 @@ export interface Sobrecompra {
  */
 export interface ItemBotado {
   id: number;
+  fecha: string;
+  /** "lun 26 oct". */
+  fechaEtiqueta: string;
   loteId: number | null;
   loteCodigo: string;
   insumoNombre: string;
@@ -332,6 +335,8 @@ export interface Cambio {
   entidadCodigo: string;
   tipoCambio: TipoCambio;
   campo: string | null;
+  /** La frase entera: "Corrigió la fecha de vencimiento: 27/11/2026 → 29/10/2026". */
+  resumen: string;
   valorAnterior: string | null;
   valorNuevo: string | null;
 }

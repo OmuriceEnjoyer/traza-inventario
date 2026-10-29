@@ -22,17 +22,25 @@ const ESTADOS: Record<EstadoLote, string> = {
  *
  * <p>Las dos las puede corregir el encargado (`PUT /lotes/{id}` es de los dos
  * roles): es quien recibe la mercadería y quien se equivoca al tipear.
+ *
+ * <p>Un lote cerrado va en gris y sin etiqueta de urgencia: decir "Vence hoy"
+ * de algo que ya se acabó es ruido. El único que conserva "Corregir" es el
+ * VENCIDO, porque una fecha mal tecleada se arregla y el lote vuelve al stock
+ * (D21); un AGOTADO o un MERMADO ya no tienen nada que devolver.
  */
 export function FilaLote({
   lote,
+  cerrado = false,
   onGuardar,
 }: {
   lote: Lote;
+  cerrado?: boolean;
   onGuardar: (
     loteId: number,
     cambios: { cantidadRestante?: number; fechaVencimiento?: string | null },
   ) => Promise<boolean>;
 }) {
+  const sePuedeCorregir = !cerrado || lote.estado === 'VENCIDO';
   const [editando, setEditando] = useState(false);
   const [cantidad, setCantidad] = useState(String(lote.cantidadRestante));
   const [fecha, setFecha] = useState(lote.fechaVencimiento ?? '');
@@ -49,14 +57,14 @@ export function FilaLote({
   };
 
   return (
-    <li className={`rounded-xl border p-3 ${TONOS[lote.nivel]}`}>
+    <li className={`rounded-xl border p-3 ${cerrado ? 'border-borde bg-fondo' : TONOS[lote.nivel]}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="font-semibold text-tinta">
+        <p className={`font-semibold ${cerrado ? 'text-tinta-sue' : 'text-tinta'}`}>
           {lote.cantidadEtiqueta}
           <span className="ml-2 text-xs font-normal text-tinta-sue">#{lote.codigo}</span>
         </p>
-        <p className="text-sm text-tinta">
-          {lote.etiqueta} · {ESTADOS[lote.estado]}
+        <p className={`text-sm ${cerrado ? 'text-tinta-sue' : 'text-tinta'}`}>
+          {cerrado ? ESTADOS[lote.estado] : `${lote.etiqueta} · ${ESTADOS[lote.estado]}`}
         </p>
       </div>
       <p className="mt-0.5 text-xs text-tinta-sue">
@@ -66,7 +74,7 @@ export function FilaLote({
           : ' · sin fecha de vencimiento'}
       </p>
 
-      {!editando ? (
+      {!sePuedeCorregir ? null : !editando ? (
         <button
           type="button"
           onClick={() => setEditando(true)}

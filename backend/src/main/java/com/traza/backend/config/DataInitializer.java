@@ -127,15 +127,19 @@ public class DataInitializer {
         loteService.registrarCompra(papa, bd("6"), hoy.plusDays(25), bd("390.00"), hoy.minusDays(5), duenio);
 
         // --- Pérdidas para "Lo que se botó" y "Qué compras de más" (D24, D25).
-        // La crema de ají es el insumo que se bota una y otra vez.
+        // La crema de ají es el insumo que se bota una y otra vez, pero la
+        // mayor parte sí se usa: si se perdiera todo lo comprado, la frase
+        // diría "se botaron 7 de 7 baldes" y nadie se lo creería.
         Lote cremaVencida = loteService.registrarCompra(
                 crema, bd("4"), hoy.minusDays(2), bd("120.00"), hoy.minusDays(18), duenio);
-        mermarEnElPasado(cremaVencida, "2", duenio, hoy.minusDays(3));
+        usarLoteEnElPasado(cremaVencida, "2", duenio, hoy.minusDays(12));
+        mermarEnElPasado(cremaVencida, "1", duenio, hoy.minusDays(3));
 
         // Y algo en la semana anterior, para que la comparación no salga en 0.
         Lote cremaSemanaPasada = loteService.registrarCompra(
                 crema, bd("3"), hoy.plusDays(30), bd("90.00"), hoy.minusDays(25), duenio);
-        mermarEnElPasado(cremaSemanaPasada, "3", duenio, hoy.minusDays(9));
+        usarLoteEnElPasado(cremaSemanaPasada, "2", duenio, hoy.minusDays(20));
+        mermarEnElPasado(cremaSemanaPasada, "1", duenio, hoy.minusDays(9));
 
         // Cierra lo que ya pasó de fecha: congela su pérdida y mueve las alertas.
         loteService.cerrarVencidos(hoy);
@@ -170,6 +174,15 @@ public class DataInitializer {
         List<Movimiento> movimientos = movimientoService.registrarUso(insumo, bd(cantidad), usuario);
         movimientos.forEach(m -> m.setFecha(dia.atTime(12, 0)));
         movimientoRepository.saveAll(movimientos);
+    }
+
+    /** Uso de un lote concreto: con FEFO no se puede elegir cuál se gasta. */
+    private void usarLoteEnElPasado(Lote lote, String cantidad, Usuario usuario, LocalDate dia) {
+        Movimiento uso = movimientoService.registrarUsoDeLote(lote, bd(cantidad), usuario);
+        if (uso != null) {
+            uso.setFecha(dia.atTime(12, 0));
+            movimientoRepository.save(uso);
+        }
     }
 
     private void mermarEnElPasado(Lote lote, String cantidad, Usuario usuario, LocalDate dia) {

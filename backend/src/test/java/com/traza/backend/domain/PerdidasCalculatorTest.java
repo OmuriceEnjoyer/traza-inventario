@@ -1,5 +1,6 @@
 package com.traza.backend.domain;
 
+import com.traza.backend.TestDatos;
 import com.traza.backend.domain.PerdidasCalculator.EventoPerdida;
 import com.traza.backend.domain.PerdidasCalculator.Motivo;
 import com.traza.backend.domain.PerdidasCalculator.Perdidas;
@@ -17,12 +18,12 @@ class PerdidasCalculatorTest {
 
     private static EventoPerdida merma(String insumo, String lote, String cantidad, String valor) {
         return new EventoPerdida(insumo, lote, new BigDecimal(cantidad), Unidad.BALDE,
-                new BigDecimal(valor), Motivo.SE_MALOGRO);
+                new BigDecimal(valor), TestDatos.HOY, Motivo.SE_MALOGRO);
     }
 
     private static EventoPerdida vencido(String insumo, String lote, String cantidad, String valor) {
         return new EventoPerdida(insumo, lote, new BigDecimal(cantidad), Unidad.BALDE,
-                new BigDecimal(valor), Motivo.VENCIO);
+                new BigDecimal(valor), TestDatos.HOY, Motivo.VENCIO);
     }
 
     @Test
@@ -105,5 +106,23 @@ class PerdidasCalculatorTest {
     void motivos() {
         assertThat(Motivo.SE_MALOGRO.getTexto()).isEqualTo("Se malogró");
         assertThat(Motivo.VENCIO.getTexto()).isEqualTo("Venció sin usarse");
+    }
+
+    @Test
+    @DisplayName("los eventos salen del mas reciente al mas antiguo")
+    void losEventosVanPorFecha() {
+        EventoPerdida viejo = new EventoPerdida("Crema de ají", "L0001", new BigDecimal("1"),
+                Unidad.BALDE, new BigDecimal("15.00"), TestDatos.HOY.minusDays(5),
+                Motivo.SE_MALOGRO);
+        EventoPerdida nuevo = new EventoPerdida("Crema de ají", "L0001", new BigDecimal("2"),
+                Unidad.BALDE, new BigDecimal("30.00"), TestDatos.HOY.minusDays(1),
+                Motivo.VENCIO);
+
+        Perdidas perdidas = PerdidasCalculator.calcular(List.of(viejo, nuevo), List.of());
+
+        assertThat(perdidas.items())
+                .as("el mismo lote sale dos veces (D30); la fecha es lo que las distingue")
+                .extracting(EventoPerdida::fecha)
+                .containsExactly(TestDatos.HOY.minusDays(1), TestDatos.HOY.minusDays(5));
     }
 }

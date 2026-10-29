@@ -1,11 +1,5 @@
 import { fechaHora } from '../../utils/fechas';
-import type { Cambio, TipoCambio } from '../../types';
-
-const ACCIONES: Record<TipoCambio, string> = {
-  CREACION: 'Creó',
-  EDICION: 'Cambió',
-  ELIMINACION: 'Eliminó',
-};
+import type { Cambio } from '../../types';
 
 /**
  * E7 #3: qué cambió, de qué a qué, quién lo hizo y cuándo. Lo ve cualquiera de
@@ -21,15 +15,10 @@ export function Historial({ cambios }: { cambios: Cambio[] }) {
     <ol className="space-y-2">
       {cambios.map((c) => (
         <li key={c.id} className="border-l-2 border-borde pl-3 text-sm">
+          {/* La frase viene armada de la API: antes esto pegaba el tipo de
+              cambio con el nombre del campo y salia "Creó Creación". */}
           <p className="text-tinta">
-            {ACCIONES[c.tipoCambio]}
-            {c.campo && <> <span className="font-medium">{c.campo}</span></>}
-            {c.tipoCambio === 'EDICION' && (
-              <>
-                : <span className="text-tinta-sue">{c.valorAnterior ?? '—'}</span> →{' '}
-                <span className="font-medium">{c.valorNuevo ?? '—'}</span>
-              </>
-            )}
+            {c.resumen}
             <span className="text-tinta-sue"> · {c.entidadCodigo}</span>
           </p>
           <p className="text-xs text-tinta-sue">

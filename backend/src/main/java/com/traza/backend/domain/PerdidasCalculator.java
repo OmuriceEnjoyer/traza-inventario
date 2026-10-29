@@ -4,6 +4,8 @@ import com.traza.backend.entity.Unidad;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -35,7 +37,10 @@ public final class PerdidasCalculator {
         return new Perdidas(
                 sumar(ventanaActual),
                 sumar(ventanaAnterior),
-                List.copyOf(ventanaActual));
+                // Lo mas reciente arriba: es lo que el dueno recuerda.
+                ventanaActual.stream()
+                        .sorted(Comparator.comparing(EventoPerdida::fecha).reversed())
+                        .toList());
     }
 
     private static BigDecimal sumar(List<EventoPerdida> eventos) {
@@ -55,6 +60,9 @@ public final class PerdidasCalculator {
                                 BigDecimal cantidad,
                                 Unidad unidad,
                                 BigDecimal valor,
+                                /** El dia en que se perdio: sin el, un lote mermado y luego
+                                 * vencido parece la misma linea repetida. */
+                                LocalDate fecha,
                                 Motivo motivo) {
 
         public String descripcion() {

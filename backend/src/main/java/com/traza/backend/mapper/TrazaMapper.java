@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * De entidades a DTOs.
@@ -259,6 +260,45 @@ public class TrazaMapper {
                 .build();
     }
 
+    /**
+     * Como suena el campo dentro de una frase. Sin esto la pantalla decia
+     * "Corrigio Fecha de vencimiento", que no lo escribiria nadie.
+     */
+    private static final Map<String, String> CAMPOS = Map.of(
+            "Nombre", "el nombre",
+            "Unidad", "la unidad",
+            "Mínimo", "el mínimo",
+            "Costo de referencia", "el costo de referencia",
+            "Costo total", "el costo",
+            "Fecha de vencimiento", "la fecha de vencimiento",
+            "Cantidad", "la cantidad");
+
+    /**
+     * El historial en español, no en nombres de campo: antes salia
+     * "Creó Creación: Salsa de ají · 5" porque la pantalla pegaba el tipo de
+     * cambio con el nombre del campo (E7 #3).
+     */
+    private static String resumenDe(CambioRegistro cambio) {
+        boolean esLote = cambio.getTipoEntidad() == TipoEntidad.LOTE;
+        return switch (cambio.getTipoCambio()) {
+            case CREACION -> esLote
+                    ? "Registró la compra: " + cambio.getValorNuevo()
+                    : "Creó el insumo: " + cambio.getValorNuevo();
+            case ELIMINACION -> esLote
+                    ? "Eliminó la compra: " + cambio.getValorAnterior()
+                    : "Eliminó el insumo: " + cambio.getValorAnterior();
+            case EDICION -> "Corrigió %s: %s → %s".formatted(
+                    CAMPOS.getOrDefault(cambio.getCampo(),
+                            cambio.getCampo() == null ? "un dato" : cambio.getCampo().toLowerCase()),
+                    valorOGuion(cambio.getValorAnterior()),
+                    valorOGuion(cambio.getValorNuevo()));
+        };
+    }
+
+    private static String valorOGuion(String valor) {
+        return valor == null || valor.isBlank() ? "—" : valor;
+    }
+
     public CambioResponseDTO aCambio(CambioRegistro cambio) {
         return CambioResponseDTO.builder()
                 .id(cambio.getId())
@@ -269,6 +309,7 @@ public class TrazaMapper {
                 .entidadCodigo(cambio.getEntidadCodigo())
                 .tipoCambio(cambio.getTipoCambio())
                 .campo(cambio.getCampo())
+                .resumen(resumenDe(cambio))
                 .valorAnterior(cambio.getValorAnterior())
                 .valorNuevo(cambio.getValorNuevo())
                 .build();

@@ -84,4 +84,38 @@ class TrazaMapperTest {
         assertThat(dto.cantidadEtiqueta()).isEqualTo("− 2 baldes");
         assertThat(dto.tipoEtiqueta()).isEqualTo("Uso");
     }
+
+    @Test
+    @DisplayName("el historial se lee como una frase, no como nombres de campo")
+    void elHistorialSeLeeComoUnaFrase() {
+        var creacion = com.traza.backend.entity.CambioRegistro.builder()
+                .id(1L)
+                .empresa(empresa)
+                .tipoEntidad(com.traza.backend.entity.TipoEntidad.LOTE)
+                .entidadId(10L)
+                .entidadCodigo("L0011")
+                .tipoCambio(com.traza.backend.entity.TipoCambio.CREACION)
+                .campo("Creación")
+                .valorNuevo("Salsa de ají · 5")
+                .fecha(TestDatos.HOY.atTime(9, 0))
+                .build();
+        var edicion = com.traza.backend.entity.CambioRegistro.builder()
+                .id(2L)
+                .empresa(empresa)
+                .tipoEntidad(com.traza.backend.entity.TipoEntidad.LOTE)
+                .entidadId(10L)
+                .entidadCodigo("L0011")
+                .tipoCambio(com.traza.backend.entity.TipoCambio.EDICION)
+                .campo("Fecha de vencimiento")
+                .valorAnterior("27/11/2026")
+                .valorNuevo("29/10/2026")
+                .fecha(TestDatos.HOY.atTime(10, 0))
+                .build();
+
+        assertThat(mapper.aCambio(creacion).resumen())
+                .as("antes salia \"Creó Creación\"")
+                .isEqualTo("Registró la compra: Salsa de ají · 5");
+        assertThat(mapper.aCambio(edicion).resumen())
+                .isEqualTo("Corrigió la fecha de vencimiento: 27/11/2026 → 29/10/2026");
+    }
 }

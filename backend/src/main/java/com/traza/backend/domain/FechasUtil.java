@@ -25,6 +25,26 @@ public final class FechasUtil {
         return LocalDateTime.now(clock);
     }
 
+    private static final String[] DIAS = {"lun", "mar", "mié", "jue", "vie", "sáb", "dom"};
+
+    private static final String[] MESES = {"ene", "feb", "mar", "abr", "may", "jun",
+            "jul", "ago", "set", "oct", "nov", "dic"};
+
+    /**
+     * "lun 26 oct": el día corto con el que se distinguen dos pérdidas del
+     * mismo lote. Se arma a mano y no con un {@code Locale}, que en el
+     * servidor de la feria puede no estar instalado y devolver inglés.
+     */
+    public static String diaCorto(LocalDate fecha) {
+        if (fecha == null) {
+            return null;
+        }
+        return "%s %d %s".formatted(
+                DIAS[fecha.getDayOfWeek().getValue() - 1],
+                fecha.getDayOfMonth(),
+                MESES[fecha.getMonthValue() - 1]);
+    }
+
     /** Negativo si ya venció. {@code null} si el lote no vence. */
     public static Long diasParaVencer(LocalDate fechaVencimiento, LocalDate hoy) {
         if (fechaVencimiento == null) {

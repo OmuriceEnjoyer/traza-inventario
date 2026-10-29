@@ -80,9 +80,10 @@ class ComprasControllerTest {
 
         var perdidas = PerdidasCalculator.calcular(
                 List.of(new EventoPerdida("Crema de ají", "L0001", new BigDecimal("2"),
-                        Unidad.BALDE, new BigDecimal("30.00"), Motivo.SE_MALOGRO)),
+                        Unidad.BALDE, new BigDecimal("30.00"), TestDatos.HOY, Motivo.SE_MALOGRO)),
                 List.of(new EventoPerdida("Crema de ají", "L0000", new BigDecimal("1"),
-                        Unidad.BALDE, new BigDecimal("15.00"), Motivo.VENCIO)));
+                        Unidad.BALDE, new BigDecimal("15.00"),
+                        TestDatos.HOY.minusDays(9), Motivo.VENCIO)));
 
         var cobertura = new ResumenComprasService.Cobertura(crema, new BigDecimal("3"),
                 new com.traza.backend.domain.ConsumoCalculator.Consumo(

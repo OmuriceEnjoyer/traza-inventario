@@ -40,6 +40,9 @@ export function LoQueSeBoto({ botado }: { botado: Botado }) {
         {botado.items.map((item) => (
           <li key={item.id} className="flex flex-wrap justify-between gap-x-3 text-sm text-tinta">
             <span>
+              {/* La fecha delante: el mismo lote puede salir dos veces (D30) y
+                  sin ella parecen la misma linea repetida. */}
+              <span className="text-tinta-sue">{item.fechaEtiqueta} · </span>
               {item.cantidadEtiqueta} de {item.insumoNombre}
               <span className="text-tinta-sue"> · lote #{item.loteCodigo}</span>
             </span>
