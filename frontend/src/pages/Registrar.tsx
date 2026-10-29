@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { registrarCompra } from '../api/lotes';
 import { usarInsumo } from '../api/movimientos';
 import { mensajeDeError } from '../api/errores';
+import { avisarConDeshacer } from '../utils/deshacer';
 import { useAuth } from '../contexts/AuthContext';
 import { useRegistro } from '../hooks/useRegistro';
 import { Paso } from '../components/registro/Paso';
@@ -113,10 +114,12 @@ export function Registrar({ modo }: { modo: Modo }) {
         toast.success(`Registrado: ${lote.cantidadEtiqueta} de ${lote.insumoNombre}`);
       } else {
         const resultado = await usarInsumo(insumo.id, cantidad.valor);
-        const quedan = resultado.movimientos.length;
-        toast.success(
+        const lotes = resultado.movimientos.length;
+        avisarConDeshacer(
           `Anotado: ${cantidad.etiqueta} de ${insumo.nombre}` +
-            (quedan > 1 ? ` (de ${quedan} lotes)` : ''),
+            (lotes > 1 ? ` (de ${lotes} compras)` : ''),
+          resultado.movimientos.map((m) => m.id),
+          () => {},
         );
       }
       navegar('/stock');

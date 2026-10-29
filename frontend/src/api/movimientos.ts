@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import type { ResultadoUso } from '../types';
+import type { Movimiento, ResultadoUso } from '../types';
 
 /** "Ya la usé" sobre un lote concreto. Sin cantidad se usa todo lo que queda. */
 export async function usarLote(loteId: number, cantidad?: number): Promise<ResultadoUso> {
@@ -34,5 +34,14 @@ export async function mermarLote(
     cantidad,
     motivo,
   });
+  return data;
+}
+
+/**
+ * Deshace lo que se acaba de registrar. El backend compensa con un ajuste y
+ * deja el movimiento original marcado: no se borra nada (E7 #3).
+ */
+export async function deshacerMovimientos(movimientoIds: number[]): Promise<Movimiento[]> {
+  const { data } = await apiClient.post<Movimiento[]>('/movimientos/deshacer', { movimientoIds });
   return data;
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
+import { avisarConDeshacer } from '../utils/deshacer';
 import { obtenerInicio } from '../api/inicio';
 import { usarLote as usarLoteApi } from '../api/movimientos';
 import { mensajeDeError } from '../api/errores';
@@ -50,9 +51,13 @@ export function useInicio() {
     async (lote: Lote) => {
       setUsando(lote.id);
       try {
-        await usarLoteApi(lote.id);
+        const resultado = await usarLoteApi(lote.id);
         // Con las palabras de la API: ya vienen pluralizadas.
-        toast.success(`Registrado: ${lote.cantidadEtiqueta} de ${lote.insumoNombre}`);
+        avisarConDeshacer(
+          `Registrado: ${lote.cantidadEtiqueta} de ${lote.insumoNombre}`,
+          resultado.movimientos.map((m) => m.id),
+          cargar,
+        );
         await cargar();
       } catch (e) {
         toast.error(mensajeDeError(e, 'No se pudo registrar el uso.'));

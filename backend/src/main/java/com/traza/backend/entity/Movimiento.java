@@ -1,6 +1,7 @@
 package com.traza.backend.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -85,6 +86,7 @@ public class Movimiento {
      * deshecha seguiría figurando como pérdida.
      */
     @Column(nullable = false)
+    @ColumnDefault("false")
     @Builder.Default
     private boolean revertido = false;
 

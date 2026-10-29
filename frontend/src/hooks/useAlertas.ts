@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { listarAlertas, marcarLeida, marcarMalograda, marcarUsada } from '../api/alertas';
 import { mensajeDeError } from '../api/errores';
+import { avisarConDeshacer } from '../utils/deshacer';
 import type { Alerta } from '../types';
 
 /**
@@ -49,14 +50,17 @@ export function useAlertas() {
           accion === 'usada' ? await marcarUsada(alerta.id) : await marcarMalograda(alerta.id);
 
         if (resultado.movimientoCreado) {
-          toast.success(
+          avisarConDeshacer(
             accion === 'usada'
               ? `Anotado: usaste ${alerta.insumoNombre}`
               : `Anotado: se botó ${alerta.insumoNombre}`,
+            resultado.movimiento ? [resultado.movimiento.id] : [],
+            cargar,
           );
         } else {
-          // D30: el lote ya estaba cerrado y esa perdida se conto al vencer.
-          // No es un error; solo se cerro la alerta.
+          // El lote ya estaba cerrado y esa perdida se conto al vencer (D30):
+          // no es un error, solo se cerro la alerta. Y como no se creo ningun
+          // movimiento, tampoco sale "Deshacer": no hay nada que deshacer.
           toast('Ya figuraba como vencida: esa pérdida ya estaba contada', { icon: 'ℹ️' });
         }
         await cargar();
