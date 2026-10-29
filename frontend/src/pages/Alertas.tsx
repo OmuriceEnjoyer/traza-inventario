@@ -4,6 +4,7 @@ import { TarjetaAlerta } from '../components/alertas/TarjetaAlerta';
 import { PanelComoTeAvisamos } from '../components/alertas/PanelComoTeAvisamos';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MensajeError } from '../components/ui/MensajeError';
+import { LeyendaColores } from '../components/ui/LeyendaColores';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 
@@ -34,6 +35,8 @@ export function Alertas() {
           ) : null
         }
       />
+
+      <LeyendaColores />
 
       {error && <MensajeError mensaje={error} onReintentar={recargar} />}
 

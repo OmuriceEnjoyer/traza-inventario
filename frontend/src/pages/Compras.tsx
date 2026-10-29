@@ -4,6 +4,7 @@ import { CuantoTeDura } from '../components/compras/CuantoTeDura';
 import { ComprandoDeMas } from '../components/compras/ComprandoDeMas';
 import { LoQueSeBoto } from '../components/compras/LoQueSeBoto';
 import { MensajeError } from '../components/ui/MensajeError';
+import { LeyendaColores } from '../components/ui/LeyendaColores';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 
@@ -21,6 +22,8 @@ export function Compras() {
         title="Compras"
         ayuda="Lo que conviene llevar en la próxima compra, con lo que de verdad usas y lo que se botó."
       />
+
+      <LeyendaColores />
 
       {error && <MensajeError mensaje={error} onReintentar={recargar} />}
 

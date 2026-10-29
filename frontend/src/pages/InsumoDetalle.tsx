@@ -133,7 +133,7 @@ export function InsumoDetalle() {
 
         <Seccion
           titulo="Últimos movimientos"
-          ayuda="Lo que entró y salió, de lo más reciente a lo más antiguo."
+          ayuda="Lo que entró y salió, de lo más reciente. Para corregir algo, usa «Corregir» en la compra."
           vacio="Todavía no hay movimientos."
           hayDatos={ultimosMovimientos.length > 0}
         >

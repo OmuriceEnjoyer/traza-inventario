@@ -4,6 +4,7 @@ import { FilaStock } from '../components/stock/FilaStock';
 import { COLUMNAS_STOCK } from '../components/stock/rejilla';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MensajeError } from '../components/ui/MensajeError';
+import { LeyendaColores } from '../components/ui/LeyendaColores';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useStock } from '../hooks/useStock';
@@ -57,6 +58,8 @@ export function Stock() {
           </div>
         }
       />
+
+      <LeyendaColores />
 
       {error && <MensajeError mensaje={error} onReintentar={() => void recargar()} />}
 

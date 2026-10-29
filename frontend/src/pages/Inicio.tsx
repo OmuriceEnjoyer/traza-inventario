@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { FilaVencimiento } from '../components/inicio/FilaVencimiento';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MensajeError } from '../components/ui/MensajeError';
+import { LeyendaColores } from '../components/ui/LeyendaColores';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { StatCard } from '../components/ui/StatCard';
@@ -27,6 +28,8 @@ export function Inicio() {
         ayuda="Aquí ves lo que vence primero. Toca «Ya la usé» cuando lo uses."
         aside={inicio ? fechaLarga(inicio.fecha) : undefined}
       />
+
+      <LeyendaColores />
 
       {error && <MensajeError mensaje={error} onReintentar={() => void recargar()} />}
 

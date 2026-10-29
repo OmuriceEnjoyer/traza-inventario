@@ -10,7 +10,7 @@ export function ComprandoDeMas({ compraDeMas }: { compraDeMas: Sobrecompra[] }) 
   return (
     <Seccion
       titulo="Qué estás comprando de más"
-      ayuda="Lo que se botó por comprar más de lo que alcanzas a usar, y cuánto convendría comprar."
+      ayuda="Lo que se botó por comprar de más, y cuánto conviene llevar la próxima vez."
       vacio="Nada que ajustar: en los últimos 30 días no se botó nada por comprar de más."
       hayDatos={compraDeMas.length > 0}
     >

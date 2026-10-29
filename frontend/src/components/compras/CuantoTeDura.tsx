@@ -25,7 +25,7 @@ export function CuantoTeDura({ cobertura }: { cobertura: Cobertura[] }) {
   return (
     <Seccion
       titulo="Cuánto te dura"
-      ayuda="Con lo que usas normalmente, para cuántos días te alcanza lo que tienes."
+      ayuda="Con lo que usas normalmente, para cuántos días te alcanza. Si tu mínimo no cuadra, ajústalo."
       vacio="Todavía no hay insumos que seguir."
       hayDatos={cobertura.length > 0}
     >
