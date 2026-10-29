@@ -42,28 +42,41 @@ jobs:
 
       - name: Ejecutar pruebas
         working-directory: backend
+        shell: bash
         env:
           DB_NAME: traza_test
           DB_USER: postgres
           DB_PASSWORD: postgres
-          # Secreto de usar y tirar, solo para CI. El de produccion vive en Railway.
-          APP_JWT_SECRET: VfFOokxm8uglyPuBN0BPsFU/HGMUXonZtSHXOkXzg0Jx+NN5GUDNwt19c4q1hVEM
           APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
-        run: ./mvnw test -B
+        run: |
+          # Un secreto distinto en cada ejecucion, que no vive en el repo: lo
+          # unico que hace falta es que exista y sea largo (D28). El de
+          # produccion vive en Railway.
+          export APP_JWT_SECRET="$(openssl rand -base64 48)"
+          ./mvnw test -B
 
       # En local las pruebas de integracion se saltan si no hay Docker; aqui
       # siempre lo hay, y una prueba que se salta en silencio no prueba nada.
+      #
+      # Las tres condiciones hacen falta. Sin informe: la clase ni se intento.
+      # Con "Skipped: N": @Testcontainers(disabledWithoutDocker) la deshabilito
+      # entera, y entonces surefire escribe el informe con todas sus pruebas
+      # contadas como saltadas (comprobado). Y "Tests run: 0" seria un informe
+      # sin una sola prueba ejecutada, que tambien es un verde falso.
       - name: Comprobar que las pruebas de integracion corrieron de verdad
         working-directory: backend
         shell: bash
         run: |
-          for clase in FlujosApiIntegracionTest AislamientoMultiTenantTest; do
+          for clase in FlujosApiIntegracionTest AislamientoMultiTenantTest DatosDeDemoTest; do
             informe="target/surefire-reports/com.traza.backend.integration.$clase.txt"
             if [ ! -f "$informe" ]; then
               echo "::error::No hay informe de $clase"; exit 1
             fi
             if grep -qE "Skipped: [1-9]" "$informe"; then
               echo "::error::$clase se salto en vez de ejecutarse:"; cat "$informe"; exit 1
+            fi
+            if ! grep -qE "Tests run: [1-9]" "$informe"; then
+              echo "::error::$clase no ejecuto ninguna prueba:"; cat "$informe"; exit 1
             fi
             echo "ok $clase: $(grep -oE 'Tests run: [0-9]+' "$informe" | head -1)"
           done

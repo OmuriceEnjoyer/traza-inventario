@@ -228,6 +228,33 @@ hay `TestDatos.HOY` fijo y `Clock.fixed`.
   se borra ahí mismo.** Y comprobarlo después: `Get-Process msedge` tiene que
   dar cero.
 
+### De Windows contra el CI (Linux)
+
+- **El bit de ejecución vive en el índice de git, no en el disco.** Windows no
+  lo tiene, así que `backend/mvnw` se commiteó como `100644` y el job del
+  backend murió con `./mvnw: Permission denied` (exit 126) la primera vez que
+  se hizo push. Se arregla **una vez** con
+  `git update-index --chmod=+x backend/mvnw`; `chmod +x` en Windows no hace
+  nada. Para comprobarlo: `git ls-files -s backend/mvnw` tiene que decir
+  `100755`.
+- **Los finales de línea tienen que ser LF en git.** Un script con CRLF en
+  Linux falla con `bad interpreter: No such file or directory`, que no se
+  parece en nada al problema real. Hay un `.gitattributes` en la raíz con
+  `* text=auto`, `*.sh`/`mvnw`/`Dockerfile` en `eol=lf` y `*.cmd`/`*.bat` en
+  `eol=crlf`. Aquí ya estaban bien porque `core.autocrlf=true` normaliza al
+  commitear, pero eso depende de la máquina y el `.gitattributes` no.
+- **Linux distingue mayúsculas y minúsculas en los nombres de archivo.** Un
+  `import './components/Seccion'` sobre un archivo `seccion.tsx` funciona en
+  Windows y rompe el build en el runner. Se revisaron los 186 imports
+  relativos del frontend con un script que compara contra lo que devuelve
+  `readdir` (`statSync` miente en Windows): ninguno falla. `tsc` también lo
+  caza por su cuenta, porque `forceConsistentCasingInFileNames` viene activado.
+- **Antes de fiarse de un workflow, correrlo en Linux.** Un contenedor
+  `maven:3.9-eclipse-temurin-21` con un **clon hecho dentro** (no un bind mount
+  de la carpeta de Windows, que da todo 777 y esconde justo el fallo de
+  permisos) reproduce el job entero, socket de Docker incluido para
+  Testcontainers.
+
 ### De React
 
 - La regla `react-hooks/set-state-in-effect` **no ve a través del `await`**.

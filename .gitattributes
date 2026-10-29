@@ -1,0 +1,22 @@
+# Finales de linea. Se trabaja en Windows y el CI corre en ubuntu-latest: lo
+# que git guarda tiene que ser LF aunque en el disco de Rafael sea CRLF, o en
+# Linux un script da "bad interpreter: no such file or directory".
+#
+# `text=auto` normaliza al guardar y deja el final nativo al sacar el archivo.
+# Los que llevan `eol=` no negocian: un .cmd necesita CRLF y un script de shell
+# necesita LF esten donde esten.
+* text=auto
+
+*.sh text eol=lf
+mvnw text eol=lf
+Dockerfile text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binarios: que git no intente normalizarlos ni ensenar diferencias de texto.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.ico binary
+*.pdf binary
