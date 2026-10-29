@@ -1,4 +1,4 @@
-# Imagen del backend de Traza para Railway.
+# Imagen del backend de Traza para Render.
 #
 # Dos etapas: la primera compila con Maven y la segunda se queda solo con el
 # .jar y un JRE. La de compilacion pesa ~800 MB y no llega al despliegue.
@@ -30,7 +30,7 @@ COPY --from=build /build/target/*.jar app.jar
 RUN chown traza:traza app.jar
 USER traza
 
-# La JVM tiene que caber en el medio giga del plan gratuito de Railway (D37).
+# La JVM tiene que caber en el medio giga del plan gratuito de Render (D37).
 #   MaxRAMPercentage=65  deja ~330 MB de heap y el resto para metaspace,
 #                        hilos y el propio contenedor.
 #   UseSerialGC          un solo hilo de GC: en medio giga y un vCPU, los GC
@@ -39,14 +39,14 @@ USER traza
 #   TieredStopAtLevel=1  solo compilador C1: arranca antes y gasta menos
 #                        memoria de codigo. Se pierde pico de rendimiento, que
 #                        a esta escala no se nota.
-#   ExitOnOutOfMemoryError  mejor morir y que Railway reinicie que quedarse
+#   ExitOnOutOfMemoryError  mejor morir y que Render reinicie que quedarse
 #                        vivo sin memoria respondiendo a medias.
-# Railway puede sobreescribir esta variable si algun dia hay mas memoria.
+# Render puede sobreescribir esta variable si algun dia hay mas memoria.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65 -XX:+UseSerialGC -Xss512k \
 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m \
 -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
 
-# Informativo: en Railway manda la variable PORT, que application.properties ya lee.
+# Informativo: en Render manda la variable PORT, que application.properties ya lee.
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

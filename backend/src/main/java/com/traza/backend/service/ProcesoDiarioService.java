@@ -20,7 +20,7 @@ import java.time.LocalDate;
  *   <li><strong>00:05 de America/Lima</strong>, para que al abrir la app por la
  *       mañana las etiquetas ya digan "Vence hoy" y no "Vence mañana";</li>
  *   <li><strong>al arrancar la aplicación</strong>, porque la instancia de
- *       Railway puede estar dormida o reiniciarse justo a esa hora;</li>
+ *       Render puede estar dormida o reiniciarse justo a esa hora;</li>
  *   <li>al registrar un movimiento, vía {@link com.traza.backend.event.StockAlertListener}.</li>
  * </ol>
  *

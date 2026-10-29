@@ -46,7 +46,7 @@ public interface LoteRepository extends JpaRepository<Lote, Long> {
      * (Riesgo 3: nunca N+1).
      *
      * <p>Filtra también por fecha y no solo por estado: si el proceso que marca
-     * los vencidos no ha corrido —la instancia de Railway estaba dormida—, un
+     * los vencidos no ha corrido —la instancia de Render estaba dormida—, un
      * lote vencido ayer no debe seguir sumando. {@code >= hoy} y no {@code >}
      * porque un lote que vence hoy todavía cuenta; deja de contar mañana (D2).
      */

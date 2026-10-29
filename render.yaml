@@ -1,0 +1,37 @@
+# Blueprint de Render: el backend de Traza como servicio web con Docker.
+#
+# Va en la raiz del repositorio a proposito: Render busca render.yaml ahi,
+# aunque el servicio se construya desde backend/.
+#
+# La base NO esta aqui: es Neon (gratis y permanente). El PostgreSQL de Render
+# caduca a los 30 dias y la feria no puede depender de eso (D37).
+services:
+  - type: web
+    name: traza-backend
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod,demo
+      # Los cuatro secretos NO viven en el repositorio: `sync: false` hace que
+      # Render los pida al crear el servicio y los guarde cifrados.
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: APP_JWT_SECRET
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: DEMO_PASSWORD_ENCARGADO
+        sync: false
+      # El dominio de Vercel, sin barra final. Se rellena cuando Vercel lo da.
+      - key: APP_CORS_ALLOWED_ORIGINS
+        sync: false

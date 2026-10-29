@@ -2,6 +2,7 @@ package com.traza.backend.exception;
 
 import com.traza.backend.dto.error.ErrorResponseDTO;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,13 +13,30 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
+
+    /**
+     * Una ruta que no existe es un 404, no un 500.
+     *
+     * <p>Sin esto caía en el manejador genérico: cualquier URL mal escrita
+     * respondía 500 y, de paso, escupía el nombre de la clase de Spring que
+     * había fallado.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponseDTO> handleRutaInexistente(
+            NoResourceFoundException ex,
+            HttpServletRequest request
+    ) {
+        return buildErrorResponse(HttpStatus.NOT_FOUND, "No existe esa ruta", request, null);
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponseDTO> handleNotFound(
@@ -150,10 +168,15 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request
     ) {
-        ex.printStackTrace();
+        // La traza va al log del servidor, donde la puede leer quien despliega;
+        // al cliente le llega una frase y nada más. El nombre de la clase y el
+        // mensaje interno describen las tripas de la aplicación y no son asunto
+        // de quien está usando la pantalla.
+        log.error("Error no controlado en {} {}: {}",
+                request.getMethod(), request.getRequestURI(), ex.toString(), ex);
         return buildErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                ex.getClass().getName() + ": " + ex.getMessage(), // ✅
+                "Algo salió mal. Inténtalo de nuevo en un momento.",
                 request,
                 null
         );

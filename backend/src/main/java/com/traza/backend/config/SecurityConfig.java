@@ -49,7 +49,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                        // El healthcheck de Railway no manda token (D36). Sin esto el
+                        // El healthcheck de Render no manda token (D36). Sin esto el
                         // contenedor se reiniciaria en bucle creyendose caido. Solo
                         // /actuator/health, y el perfil prod lo deja sin detalles:
                         // responde {"status":"UP"} y nada mas.

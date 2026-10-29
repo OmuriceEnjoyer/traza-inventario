@@ -190,7 +190,7 @@ class DatosDeDemoTest extends AbstractPostgresContainerTest {
     }
 
     /**
-     * En Railway el servicio se duerme y vuelve a arrancar (D37), así que el
+     * En Render el servicio se duerme y vuelve a arrancar (D37), así que el
      * cargador se ejecuta muchas veces al día. Si no fuera idempotente, cada
      * despertar duplicaría el restaurante o lo regeneraría a mitad de una
      * demostración.
